@@ -845,8 +845,17 @@ function mkValidateStoredSettings(state){
  if(state.mkMemoData!==undefined)mkMemoValidate(state.mkMemoData);
  return state;
 }
+// Include existing prepaid balances when loading older settings; append only.
+function mkEnsurePrepaidIncome(c){
+ for(const [key,label] of c.chargeTargets){
+  if(!c.accounts.some(a=>a.id===key)||!c.pays.some(p=>p[0]===key))continue;
+  if(!c.incomePays.some(p=>p[0]===key))c.incomePays.push([key,c.labels[key]||label]);
+  if(!c.layouts.income.flat().includes(key))c.layouts.income.push([key]);
+ }
+ return c;
+}
 function mkApplySettings(c){
- mkSettings=structuredClone(mkValidateSettings(c));
+ mkSettings=mkValidateSettings(mkEnsurePrepaidIncome(structuredClone(mkValidateSettings(c))));
  chargeDefaults=structuredClone(mkSettings.chargeDefaults);
  rakutenPaySource=mkSettings.rakutenSources.find(([k])=>!mkHiddenPay(k))?.[0]||'';
  pays=mkSettings.pays;incomePays=mkSettings.incomePays;
@@ -1914,6 +1923,7 @@ function mkSettingsAddToDraft(goBack){
  }
  if(v.kind==='bank'){next.incomePays.push([key,label]);append('income');append('charge');}
  else{next.chargeTargets.push([key,label]);next.chargeDefaults[key]=v.source;}
+ mkEnsurePrepaidIncome(next);
  next.ui.hiddenPays=next.ui.hiddenPays.filter(k=>k!==key);
  try{mkValidateSettings(next)}catch(e){return fail('追加内容を確認してください。設定を保存できません。')}
  mkSettingsDraft=next;mkSettingsNewBalances[key]=balance;mkSettingsAddDraft=null;$('mkSettingsError').textContent='';if(goBack)history.back();return true;
