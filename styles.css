@@ -1004,3 +1004,22 @@ button.history-item-meta.mk-history-toggle.expanded{display:block;-webkit-line-c
 
 /* 1.13 Sorting and bundled bills */
 .mk-sort{display:flex;justify-content:flex-end;align-items:center;gap:6px;margin:8px 0;font-size:12px;color:var(--muted)}.mk-sort select{width:auto;max-width:180px;font-size:12px;padding:7px;border-radius:10px}.mk-rec-grip{touch-action:none;padding:10px;background:var(--soft);color:var(--accent);cursor:grab}.mk-rec-dragging{opacity:.5;outline:2px solid var(--accent)}.mk-bundle-row{display:grid;grid-template-columns:auto 1fr 100px;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.mk-bundle-row input[type=checkbox]{width:auto}.mk-bundle-row input[type=number]{padding:8px}.mk-bundle-row small{display:block;color:var(--muted)}#mkBundleDialog{width:min(520px,calc(100% - 24px));max-height:85dvh;overflow:auto;border:1px solid var(--line);border-radius:20px;padding:18px;background:var(--card);color:var(--ink)}#mkBundleDialog::backdrop{background:#0005}
+
+/* prod17: ordinary popup headers keep one consistent close action in view. */
+.mk-popup-head{position:sticky;top:-16px;z-index:12;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--card);margin:-16px -16px 12px;padding:16px;border-bottom:1px solid var(--line);flex:none}
+.mk-popup-head>:first-child{min-width:0;overflow-wrap:anywhere}
+.mk-popup-head .sheet-title,.mk-popup-head h2,.mk-popup-head h3{margin:0}
+.mk-popup-head>button,.mk-popup-head>.history-actions{flex:none;white-space:nowrap}
+.mk-popup-head>button{min-height:44px}
+#mkRecurringModal .mk-popup-head{top:-18px;margin-top:-18px;padding-top:18px}
+#mkInitialModal .mk-popup-head{top:-20px;margin:-20px -18px 12px;padding:20px 18px 14px}
+#mkBundleDialog>.mk-popup-head,#mkEventCategoryDialog>.mk-popup-head{top:-18px;margin:-18px -18px 12px;padding:18px}
+#mkTodoModal .mk-popup-head{top:-22px;margin:-22px -22px 12px;padding:22px}
+#mkTrendOverlay .mk-popup-head{top:0;margin:-17px -17px 12px;padding:17px}
+#mkMemoModal .mk-popup-head{position:relative;top:auto}
+.mk-wish-form-actions>.btn:only-child{grid-column:1 / -1}
+#mkMemoDeleteWord{color:var(--bad);border:1px solid var(--line)}
+.mk-bill-account select{margin-bottom:6px}
+@media(max-width:380px){#mkTodoModal .mk-popup-head{top:-17px;margin:-17px -17px 12px;padding:17px}}
+
+.mk-wish-form-actions:has(.mk-wish-delete.hidden)>.btn{grid-column:1 / -1}

@@ -838,10 +838,11 @@ function mkValidateStoredSettings(state){
  }
  for(const k of ['txs','loans','cashbook','snapshots','wishes','recurring','eventsData','deletedEventNames','loanArchivedPeople','loanGroups','mkTodos'])if(state[k]!==undefined&&!Array.isArray(state[k]))throw Error('Invalid '+k);
  const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
- for(const k of ['billAdjustments','billItemAdjustments','mkPaidBills','categoryBudgets','monthlyBudgetHistory','categoryBudgetHistory','mkTodoHidden'])if(state[k]!==undefined&&!object(state[k]))throw Error('Invalid '+k);
+ for(const k of ['billAdjustments','billItemAdjustments','mkPaidBills','mkBillAccounts','categoryBudgets','monthlyBudgetHistory','categoryBudgetHistory','mkTodoHidden'])if(state[k]!==undefined&&!object(state[k]))throw Error('Invalid '+k);
  const cards=new Set(state.mkSettings.cards.map(x=>x.id));
  for(const k of Object.keys(state.billAdjustments||{}))if(!cards.has(k.split('|')[0]))throw Error('請求先のカード設定がありません。');
  for(const [k,v] of Object.entries(state.mkPaidBills||{}))if(!cards.has(k.split('|')[0])||!object(v)||!ids.includes(v.account)||!Number.isSafeInteger(v.amount)||v.amount<0)throw Error('引落済み情報と口座の対応が正しくありません。');
+ for(const [k,v] of Object.entries(state.mkBillAccounts||{})){const [card,due,...extra]=k.split('|');if(extra.length||!cards.has(card)||!mkValidRecordDate(due)||!mkBillBankAccounts(state.mkSettings).some(a=>a.id===v))throw Error('請求ごとの引落口座が正しくありません。');}
  if(state.mkMemoData!==undefined)mkMemoValidate(state.mkMemoData);
  return state;
 }
@@ -875,7 +876,7 @@ function pad2(n){return String(n).padStart(2,'0')}
 function dateISO(y,m,d){return `${y}-${pad2(m)}-${pad2(d)}`}
 function addMonthsYM(y,m,add){let z=(y*12+(m-1))+add;return [Math.floor(z/12),z%12+1]}
 // #94: schedules are selected by withdrawal month, never by the screen's current date.
-function mkCardRule(card,month){const base=cardDefs[card];if(!base)return null;let rule=base;for(const x of base.schedules||[])if(x.from<=month.slice(0,7))rule={...base,...x};return {...rule,account:balances[rule.accountId]?.name||rule.account}}
+function mkCardRule(card,month){const base=cardDefs[card];if(!base)return null;let rule=base;for(const x of base.schedules||[])if(x.from<=month.slice(0,7))rule={...base,...x};const accountId=mkPaidBills[card+'|'+month]?.account||mkBillAccounts[card+'|'+month]||rule.accountId;return {...rule,accountId,account:balances[accountId]?.name||rule.account}}
 function mkDueDate(y,m,day){return dateISO(y,m,Math.min(day,new Date(y,m,0).getDate()))}
 function mkRulePurchase(c,date){const [y,m,d]=date.split('-').map(Number),add=c.monthEnd||d<=c.closeDay?1:2,[yy,mm]=addMonthsYM(y,m,add);return mkDueDate(yy,mm,c.dueDay)}
 function dueForPurchase(card,date){const c=cardDefs[card];if(!c)return '';let due=mkRulePurchase(c,date);for(const rule of c.schedules||[]){if(due.slice(0,7)<rule.from)break;due=mkRulePurchase(rule,date);if(due.slice(0,7)<rule.from){const [y,m]=rule.from.split('-').map(Number);due=mkDueDate(y,m,rule.dueDay)}}return due}
@@ -893,6 +894,7 @@ function predictedAmount(card,due){return itemsForBill(card,due).reduce((s,x)=>s
 function amountForBill(card,due){let a=billAdjustments[card+'|'+due];if(a&&a.status==='cancelled')return predictedAmount(card,due);if(a&&a.amount!=null)return a.amount;if(cardDefs[card].known[due]!=null)return cardDefs[card].known[due];return predictedAmount(card,due)}
 let mkBillOffset={};
 let mkPaidBills={};
+let mkBillAccounts={};
 
 function mkIsPaid(card,due){return !!mkPaidBills[card+'|'+due]}
 function mkConfirmWithdrawal(card,due){
@@ -936,6 +938,19 @@ function mkUndoWithdrawal(card,due){
  delete mkPaidBills[key];renderAll();openBillDetail(card,due);
 }
 function mkBillDetailsBlock(card,due){const items=itemsForBill(card,due);return `<details class="mk-bill-items"><summary>記録一覧 <span class="mk-bill-count">（${items.length}件）</span><span class="mk-bill-expand" aria-hidden="true"></span></summary><div class="mk-bill-items-content">${mkSortControl('bill',"mkRefreshBillItems(this,'"+card+"','"+due+"')")}${renderBillItems(card,due)}</div></details>`}
+function mkBillBankAccounts(settings=mkSettings){return settings.accounts.filter(a=>a.kind==='bank'||(!a.kind&&a.id!=='cash'&&!settings.chargeTargets.some(x=>x[0]===a.id)))}
+function mkBillAccountControl(card,due){
+ const key=card+'|'+due,paid=mkIsPaid(card,due),rule=mkCardRule(card,due);
+ return '<div class="field mk-bill-account"><label for="mkBillAccount">この請求の引落口座</label><select id="mkBillAccount" '+(paid?'disabled':'')+' onchange="mkSetBillAccount(\''+card+'\',\''+due+'\',this.value)"><option value="">カードの設定に従う</option>'+mkBillBankAccounts().map(a=>'<option value="'+safeHtml(a.id)+'" '+((paid?rule.accountId:mkBillAccounts[key])===a.id?'selected':'')+'>'+safeHtml(a.name)+'</option>').join('')+'</select><div class="small">'+(paid?'変更するには先に「反映を取り消す」を押してください。':'この請求だけに適用します。他の月・カード設定は変わりません。')+'</div><p id="mkBillAccountError" class="small neg" role="alert"></p></div>';
+}
+async function mkSetBillAccount(card,due,account){
+ try{
+  if(mkIsPaid(card,due))throw Error('先に引落反映を取り消してください。');
+  if(account&&!mkBillBankAccounts().some(a=>a.id===account))throw Error('引落口座を選んでください。');
+  await mkSaveLocalChange(s=>{const key=card+'|'+due;if(s.mkPaidBills[key])throw Error('先に引落反映を取り消してください。');if(!s.mkSettings.cards.some(c=>c.id===card)||!mkValidRecordDate(due))throw Error('請求が正しくありません。');if(account&&!mkBillBankAccounts(s.mkSettings).some(a=>a.id===account))throw Error('引落口座を選んでください。');s.mkBillAccounts=s.mkBillAccounts||{};if(account)s.mkBillAccounts[key]=account;else delete s.mkBillAccounts[key];return s;});
+  openBillDetail(card,due);
+ }catch(e){openBillDetail(card,due);$('mkBillAccountError').textContent=e.message;}
+}
 function openBillDetail(card,selectedDue=''){
  if($('billModal').classList.contains('hidden'))delete mkSortState.bill;
  const c=cardDefs[card],[a,b]=selectedDue&&mkValidRecordDate(selectedDue)?[selectedDue,nextMonthlyDue(card,selectedDue)]:visibleBills(card);
@@ -943,14 +958,14 @@ function openBillDetail(card,selectedDue=''){
  const nav=`<div class="mk-bill-nav"><button class="outline" onclick="mkShiftBill('${card}',-1)">‹ 前の月</button><button class="outline" onclick="mkShiftBill('${card}',1)">次の月 ›</button></div>`;
  const blocks=[a,b].map((due,i)=>{
   const st=statusForBill(card,due),paid=mkIsPaid(card,due),amt=amountForBill(card,due),pred=predictedAmount(card,due),late=st==='confirmed'&&pred!==amt;
-  const head=`<div class="billhead"><div><strong>${fmtMD(due)} 引落し${i===0?'':'予定'}</strong><div class="item-meta">記録＋定期支払いから集計</div></div><div><div style="text-align:right;font-weight:800">${yen(amt)}</div><span class="billstatus ${st}">${paid?'引落済み':statusText(st)}</span></div></div>`;
+  const head=`<div class="billhead"><div><strong>${fmtMD(due)} 引落し${i===0?'':'予定'}</strong><div class="item-meta">記録＋定期支払いから集計<br>引落口座：${safeHtml(mkCardRule(card,due).account)}</div></div><div><div style="text-align:right;font-weight:800">${yen(amt)}</div><span class="billstatus ${st}">${paid?'引落済み':statusText(st)}</span></div></div>`;
   if(i===1)return `<div class="billbox mk-bill-preview">${head}<div class="small" style="margin-top:8px">詳しい内訳・操作は「次の月」で確認できます。</div></div>`;
   const warning=late?`<div class="warnbox">確定済み総額は ${yen(amt)} のままです。現在の内訳合計は ${yen(pred)}。追加した記録や未調整の請求額がないか確認できます。</div>`:'';
   const reconciliation=paid?'<div class="small mk-bill-note">請求額確定済み・引落反映済み</div>':st==='confirmed'?`<div class="reconcile"><div class="subhead">カード会社の確定額と照合</div><div class="small">確定額 ${yen(amt)} ／ アプリ内訳 ${yen(pred)}</div><button class="outline mk-bill-small" onclick="mkShowBillReconcile('${card}','${due}')">確定額を修正・再照合</button><div id="mk-reconcile-${card}-${due}" class="hidden">${reconcileBox(card,due)}<div class="mk-bill-cancel-confirm"><button type="button" class="outline mk-bill-small" onclick="mkCancelBillConfirmation('${card}','${due}')">確定を取り消す</button></div></div></div>`:reconcileBox(card,due);
   let withdrawal='';
   if(paid)withdrawal=`<div class="mk-bill-withdraw"><span class="small">✓ 引落済み（口座残高に反映済み）</span><button class="outline mk-bill-small" onclick="mkUndoWithdrawal('${card}','${due}')">反映を取り消す</button></div>`;
   else if(st==='confirmed'&&amt>0)withdrawal=`<div class="mk-bill-withdraw"><button class="outline mk-bill-small" onclick="mkConfirmWithdrawal('${card}','${due}')" ${!mkBillDatePassed(due)?'disabled':''}>引落済みにする</button>${!mkBillDatePassed(due)?'<span class="small">引落日以降に確認できます</span>':''}</div>`;
-  return `<div class="billbox">${head}${warning}${reconciliation}${withdrawal}${mkBillDetailsBlock(card,due)}</div>`;
+  return `<div class="billbox">${head}${mkBillAccountControl(card,due)}${warning}${reconciliation}${withdrawal}${mkBillDetailsBlock(card,due)}</div>`;
  });
  const paidDates=Object.keys(mkPaidBills).filter(k=>k.startsWith(card+'|')).map(k=>k.slice(card.length+1)).filter(mkValidRecordDate).sort().reverse();
  const paidHistory=paidDates.length?'<div class="mk-paid-history"><div class="small">引落済みを確認・取り消す</div><div class="chips">'+paidDates.map(d=>'<button type="button" class="outline sm" onclick="openBillDetail(\''+card+'\',\''+d+'\')" aria-pressed="'+(d===a)+'">'+safeHtml(d)+'・'+yen(mkPaidBills[card+'|'+d].amount)+'</button>').join('')+'</div></div>':'';
@@ -1600,7 +1615,7 @@ function mkLoanTodoFromButton(btn){
 function mkState(){return {
   mkSettings,mkOpening,
   txs,loans,cashbook,snapshots,wishes,recurring,eventsData,mkTodos,mkTodoHidden,mkMemoData,mkPaymentGroups,mkEventFixed,
-  billAdjustments,billItemAdjustments,mkPaidBills,deletedEventNames,
+  billAdjustments,billItemAdjustments,mkPaidBills,mkBillAccounts,deletedEventNames,
   loanArchivedPeople,loanGroups,loanGroupSerial,
   monthlyBudget,categoryBudgets,monthlyBudgetHistory,categoryBudgetHistory,chargeDefaults,
   balances:Object.fromEntries(Object.entries(balances).map(([key,val])=>[key,val.v]))
@@ -1628,6 +1643,7 @@ function mkRestoreState(state){
   if(Array.isArray(state.mkTodos))mkTodos=state.mkTodos;
   if(state.mkTodoHidden&&typeof state.mkTodoHidden==='object')mkTodoHidden=state.mkTodoHidden;
   if(state.billAdjustments&&typeof state.billAdjustments==='object')billAdjustments=state.billAdjustments;
+  mkBillAccounts=structuredClone(state.mkBillAccounts||{});
   if(state.mkPaidBills&&typeof state.mkPaidBills==='object'&&!Array.isArray(state.mkPaidBills))mkPaidBills=state.mkPaidBills;
   if(state.billItemAdjustments&&typeof state.billItemAdjustments==='object')billItemAdjustments=state.billItemAdjustments;
   if(state.categoryBudgets&&typeof state.categoryBudgets==='object')categoryBudgets=state.categoryBudgets;
@@ -1934,7 +1950,7 @@ let mkSettingsLayoutTab='payment',mkCardBuffers={};
 function mkCardMonthNext(month){const [y,m]=month.split('-').map(Number);return addMonthsYM(y,m,1).map((n,i)=>i?pad2(n):n).join('-')}
 function mkCardMinMonth(card){
  let min=mkToday().slice(0,7);
- const dates=[...Object.keys(card.known||{}),...Object.keys(billAdjustments).filter(k=>k.startsWith(card.id+'|')).map(k=>k.split('|')[1]),...Object.keys(mkPaidBills).filter(k=>k.startsWith(card.id+'|')).map(k=>k.split('|')[1])];
+ const dates=[...Object.keys(card.known||{}),...Object.keys(billAdjustments).filter(k=>k.startsWith(card.id+'|')).map(k=>k.split('|')[1]),...Object.keys(mkPaidBills).filter(k=>k.startsWith(card.id+'|')).map(k=>k.split('|')[1]),...Object.keys(mkBillAccounts).filter(k=>k.startsWith(card.id+'|')).map(k=>k.split('|')[1])];
  // Explicit bill corrections/overrides must not be orphaned by changing dates.
  for(const t of txs)if(t.billOverride&&finalCardForPayment(t.type==='charge'?t.source:t.payment,t.rakutenPaySource)===card.id)dates.push(t.billOverride);
  for(const item of allocRecorded(card.id)){if(billItemAdjustments[billItemKey(item,item.due)]!=null)dates.push(item.due)}
@@ -2235,7 +2251,7 @@ function mkInitialBase(source,options={}){
  const c=mkInitialSettings(source);
  const s={mkSettings:c,balances:Object.fromEntries(c.accounts.map(a=>[a.id,0])),monthlyBudget:0,loanGroupSerial:0,mkMemoData:structuredClone(source.mkMemoData||{groups:[],words:[]})};
  for(const k of ['txs','loans','cashbook','snapshots','wishes','recurring','eventsData','mkTodos','deletedEventNames','loanArchivedPeople','loanGroups','mkPaymentGroups'])s[k]=[];
- for(const k of ['mkTodoHidden','billAdjustments','billItemAdjustments','mkPaidBills','categoryBudgets','monthlyBudgetHistory','categoryBudgetHistory','mkEventFixed'])s[k]={};
+ for(const k of ['mkTodoHidden','billAdjustments','billItemAdjustments','mkPaidBills','mkBillAccounts','categoryBudgets','monthlyBudgetHistory','categoryBudgetHistory','mkEventFixed'])s[k]={};
  s.chargeDefaults=structuredClone(c.chargeDefaults);
  if(options.budgets){s.monthlyBudget=source.monthlyBudget||0;s.categoryBudgets=structuredClone(source.categoryBudgets||{});s.monthlyBudgetHistory=structuredClone(source.monthlyBudgetHistory||{});s.categoryBudgetHistory=structuredClone(source.categoryBudgetHistory||{});}
  if(options.events)s.eventsData=(source.eventsData||[]).map(e=>({id:e.id,name:e.name,start:e.start||'',end:e.end||'',budget:e.budget||0,catBudgets:structuredClone(e.catBudgets||{}),selectedCats:structuredClone(e.selectedCats||[]),archived:!!e.archived,baseSpent:0}));
@@ -2382,9 +2398,9 @@ function mkRecurringOptions(r,old){
  return {autoRecord:true,autoId:old?.autoId||crypto.randomUUID(),firstDate:first,generatedCount:old?.generatedCount||0,target:''};
 }
 function saveRecurring(){if(mkRecurringBusy)return;saveRecurringLegacy()}
-function mkRecurringBuild(state,today){
+function mkRecurringBuildOne(state,today,index){
  const out=structuredClone(state);let added=0;
- for(const r of out.recurring||[]){
+ for(const r of [out.recurring[index]]){
   if(!r.autoRecord||r.paused)continue;
   if(!r.autoId||!Number.isSafeInteger(r.generatedCount)||r.generatedCount<0||!mkValidMoney(r.amount,1)||!cats.includes(r.category)||!mkSettings.pays.some(x=>x[0]===r.finalSource)||r.finalSource==='rakutenpay')throw Error('定期支払い「'+r.name+'」の設定を確認してください。');
   for(let guard=0;guard<1201;guard++){
@@ -2395,7 +2411,7 @@ function mkRecurringBuild(state,today){
    const id='rec:'+r.autoId+':'+date;
    if(!out.txs.some(t=>t.id===id||t.recurringKey===id)){
     const card=finalCardForPayment(r.finalSource,'');const due=card?dueForPurchase(card,date):'';
-    if(card&&(out.mkPaidBills?.[card+'|'+due]||Object.hasOwn(out.billAdjustments||{},card+'|'+due)))throw Error('「'+r.name+'」の請求額が確定済みです。請求の確定を取り消してから再確認してください。');
+    if(card&&(out.mkPaidBills?.[card+'|'+due]||out.billAdjustments?.[card+'|'+due]?.status==='confirmed'||(out.billAdjustments?.[card+'|'+due]?.status!=='cancelled'&&cardDefs[card].known?.[due]!=null)))throw Error('「'+r.name+'」の請求額が確定済みです。請求の確定を取り消してから再確認してください。');
     const t={id,recurringKey:id,recurringId:r.autoId,date,type:'expense',amount:r.amount,paid:r.amount,billed:r.amount,fee:0,category:r.category,payment:r.finalSource,memo:r.name+(r.memo?' '+r.memo:''),points:0,coupon:0,discount:0,installments:1,eventTag:r.event||''};
     out.txs.unshift(t);const account=mkSettings.balanceRoutes[r.finalSource];
     if(account){if(!Object.hasOwn(out.balances,account))throw Error('支払元の残高がありません。');out.balances[account]-=r.amount;out.cashbook.unshift({date,text:r.category+'・'+t.memo,delta:-r.amount,refId:id});}
@@ -2405,6 +2421,15 @@ function mkRecurringBuild(state,today){
   }
  }
  return {state:out,added};
+}
+function mkRecurringBuild(state,today){
+ let out=structuredClone(state),added=0;const held=[];
+ for(let i=0;i<(out.recurring||[]).length;i++){
+  const r=out.recurring[i];if(!r.autoRecord||r.paused)continue;
+  try{const result=mkRecurringBuildOne(out,today,i);out=result.state;added+=result.added;}
+  catch(e){held.push({name:r.name||'名前未設定',reason:e.message});}
+ }
+ return {state:out,added,held};
 }
 async function mkRecurringRun(){
  if(mkRecurringBusy||!mkStorageReady||!MKStorage.isUnlocked())return;
@@ -2416,7 +2441,7 @@ async function mkRecurringRun(){
   if(JSON.stringify(before)!==JSON.stringify(result.state)){
    mkValidateStoredSettings(result.state);await MKStorage.save(result.state);mkRestoreState(result.state);
   }
-  $('mkRecurringStatus').textContent=result.added?'定期支払いを'+result.added+'件記録しました。履歴で確認できます。':'';
+  $('mkRecurringStatus').textContent=(result.added?'定期支払いを'+result.added+'件記録しました。':'')+(result.held.length?' 自動記録を保留した項目：'+result.held.map(x=>x.name+'：'+x.reason).join(' ／ '):'');
  }catch(e){$('mkRecurringStatus').textContent='自動記録は完了していません：'+e.message;}
  finally{mkStorageReady=true;mkRecurringBusy=false;locked.forEach(([el,was])=>el.inert=was);renderAll();}
 }
@@ -2571,7 +2596,7 @@ function mkBundleCalculate(total,baseCategory,rows){
 function mkBundleOpen(){
  let d=$('mkBundleDialog');if(!d){d=document.createElement('dialog');d.id='mkBundleDialog';document.body.append(d)}
  const eligible=recurring.map((r,i)=>({r,i})).filter(({r})=>!r.autoRecord&&!r.paused);
- d.innerHTML='<div class="row"><strong>合算請求を記録</strong><button type="button" class="ghost" onclick="$(\'mkBundleDialog\').close()">閉じる</button></div><p class="small">請求総額に含まれる定期払いを選びます。自動記録・停止中の項目は対象外です。次の画面で確認してから保存します。</p><div class="field"><label>請求の名前</label><input id="mkBundleName" value="ドコモ携帯料金"></div><div class="field"><label>請求総額</label><input id="mkBundleTotal" type="number" min="1" step="1" inputmode="numeric"></div><div class="field"><label>残りの金額のカテゴリ</label><select id="mkBundleBase"><option value="">選んでください</option>'+cats.map(c=>'<option '+(/通信/.test(c)?'selected':'')+'>'+safeHtml(c)+'</option>').join('')+'</select></div><div class="field"><label>支払方法</label><select id="mkBundlePay">'+pays.filter(([k])=>!mkHiddenPay(k)).map(([k,n])=>'<option value="'+safeHtml(k)+'" '+(/^dカード/i.test(n)?'selected':'')+'>'+safeHtml(n)+'</option>').join('')+'</select></div><div id="mkBundleRows">'+eligible.map(({r,i})=>'<div class="mk-bundle-row" data-index="'+i+'"><input type="checkbox" aria-label="'+safeHtml(r.name)+'を含める" '+(/ドコモ|docomo/i.test(r.route||'')?'checked':'')+'><span>'+safeHtml(r.name)+'<small>'+safeHtml(r.category||'カテゴリ未設定')+'</small></span><input type="number" min="0" step="1" inputmode="numeric" aria-label="'+safeHtml(r.name)+'の金額" value="'+Number(r.amount||0)+'"></div>').join('')+'</div><p id="mkBundlePreview" class="small" role="status"></p><p id="mkBundleError" class="small" role="alert"></p><button type="button" class="btn" onclick="mkBundleApply()">記録画面で確認</button>';
+ d.innerHTML='<div class="row mk-popup-head"><strong>合算請求を記録</strong><button type="button" class="ghost" onclick="$(\'mkBundleDialog\').close()">閉じる</button></div><p class="small">請求総額に含まれる定期払いを選びます。自動記録・停止中の項目は対象外です。次の画面で確認してから保存します。</p><div class="field"><label>請求の名前</label><input id="mkBundleName" value="ドコモ携帯料金"></div><div class="field"><label>請求総額</label><input id="mkBundleTotal" type="number" min="1" step="1" inputmode="numeric"></div><div class="field"><label>残りの金額のカテゴリ</label><select id="mkBundleBase"><option value="">選んでください</option>'+cats.map(c=>'<option '+(/通信/.test(c)?'selected':'')+'>'+safeHtml(c)+'</option>').join('')+'</select></div><div class="field"><label>支払方法</label><select id="mkBundlePay">'+pays.filter(([k])=>!mkHiddenPay(k)).map(([k,n])=>'<option value="'+safeHtml(k)+'" '+(/^dカード/i.test(n)?'selected':'')+'>'+safeHtml(n)+'</option>').join('')+'</select></div><div id="mkBundleRows">'+eligible.map(({r,i})=>'<div class="mk-bundle-row" data-index="'+i+'"><input type="checkbox" aria-label="'+safeHtml(r.name)+'を含める" '+(/ドコモ|docomo/i.test(r.route||'')?'checked':'')+'><span>'+safeHtml(r.name)+'<small>'+safeHtml(r.category||'カテゴリ未設定')+'</small></span><input type="number" min="0" step="1" inputmode="numeric" aria-label="'+safeHtml(r.name)+'の金額" value="'+Number(r.amount||0)+'"></div>').join('')+'</div><p id="mkBundlePreview" class="small" role="status"></p><p id="mkBundleError" class="small" role="alert"></p><button type="button" class="btn" onclick="mkBundleApply()">記録画面で確認</button>';
  d.oninput=mkBundlePreview;d.onchange=mkBundlePreview;d.showModal();mkBundlePreview();
 }
 function mkBundleRead(){return [...$('mkBundleRows').children].filter(el=>el.querySelector('[type=checkbox]').checked).map(el=>{const r=recurring[Number(el.dataset.index)],value=el.querySelector('[type=number]').value;return {name:r.name,category:r.category,amount:value===''?NaN:Number(value)}})}
