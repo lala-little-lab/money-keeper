@@ -505,7 +505,7 @@ function mkPointReviewNotice(){
 }
 function reverseTxEffect(t){let a=Number(t.amount||0);if(t.type==='expense'&&acct(t.payment==='rakutenpay'?t.rakutenPaySource:t.payment,t))balances[t.payment==='rakutenpay'?t.rakutenPaySource:t.payment].v+=Number(t.paid??a)+Number(t.fee||0);else if(t.type==='income'&&acct(t.payment,t))balances[t.payment].v-=a;else if(t.type==='transfer'){let fee=Number(t.fee||0),side=t.feeSide||'from';if(side==='to'){if(balances[t.from]&&mkTracksAccount(t,t.from))balances[t.from].v+=a;if(balances[t.to]&&mkTracksAccount(t,t.to))balances[t.to].v-=a-fee}else{if(balances[t.from]&&mkTracksAccount(t,t.from))balances[t.from].v+=a+fee;if(balances[t.to]&&mkTracksAccount(t,t.to))balances[t.to].v-=a}}else if(t.type==='charge'){if(balances[t.target]&&mkTracksAccount(t,t.target))balances[t.target].v-=a;if(acct(t.source,t))balances[t.source].v+=a}else if(t.type==='lend'&&acct(mkTxPayAccount(t),t))balances[mkTxPayAccount(t)].v+=mkTxPaid(t);else if(t.type==='repay'&&acct(t.payment,t))balances[t.payment].v+=a+Number(t.fee||0);else if(t.type==='receive'&&acct(t.payment,t))balances[t.payment].v-=a-Number(t.fee||0);else if(t.type==='loanBorrow'&&acct(t.payment,t))balances[t.payment].v-=a;else if(t.type==='loanLend'&&acct(t.payment,t))balances[t.payment].v+=a;cashbook=cashbook.filter(x=>x.refId!==t.id)}
 function applyTxEffect(t){let a=Number(t.amount||0);if(t.type==='expense'&&acct(t.payment==='rakutenpay'?t.rakutenPaySource:t.payment,t))move(t.date,t.category+(t.memo?'・'+t.memo:''),-(Number(t.paid??a)+Number(t.fee||0)),t.payment==='rakutenpay'?t.rakutenPaySource:t.payment,t.id);else if(t.type==='income'&&acct(t.payment,t))move(t.date,'入金'+(t.memo?'・'+t.memo:''),a,t.payment,t.id);else if(t.type==='transfer'){let fee=Number(t.fee||0),side=t.feeSide||'from';if(side==='to'){if(balances[t.from]&&mkTracksAccount(t,t.from))balances[t.from].v-=a;if(balances[t.to]&&mkTracksAccount(t,t.to))balances[t.to].v+=a-fee}else{if(balances[t.from]&&mkTracksAccount(t,t.from))balances[t.from].v-=a+fee;if(balances[t.to]&&mkTracksAccount(t,t.to))balances[t.to].v+=a}if(fee>0)cashbook.unshift({date:t.date,text:'振込手数料',delta:-fee,refId:t.id})}else if(t.type==='charge'){if(balances[t.target]&&mkTracksAccount(t,t.target))balances[t.target].v+=a;if(acct(t.source,t))balances[t.source].v-=a;else cashbook.unshift({date:t.date,text:(pays.find(x=>x[0]===t.source)||['',t.source])[1]+'→'+(balances[t.target]?.name||t.target)+'チャージ',delta:a,refId:t.id})}else if(t.type==='lend'&&acct(mkTxPayAccount(t),t))move(t.date,t.paymentGroupId?t.groupName+'（グループ支払）':t.category+'（'+t.person+'分を立替）',-mkTxPaid(t),mkTxPayAccount(t),t.id);else if(t.type==='repay'&&acct(t.payment,t))move(t.date,(t.paymentGroupId?t.groupName+'：':'')+t.person+'へ返済',-(a+Number(t.fee||0)),t.payment,t.id);else if(t.type==='receive'&&acct(t.payment,t))move(t.date,(t.paymentGroupId?t.groupName+'：':'')+t.person+'から返済',a-Number(t.fee||0),t.payment,t.id);else if(t.type==='loanBorrow'&&acct(t.payment,t))move(t.date,t.person+'から借入',a,t.payment,t.id);else if(t.type==='loanLend'&&acct(t.payment,t))move(t.date,t.person+'へ貸付',-a,t.payment,t.id)}
-function deleteHistoryRecord(id){let t=txs.find(x=>x.id===id);if(!t)return;let group=loanGroupForTx(id);if(group?.adjustmentId){alert('清算済みグループの記録は、グループ解除で清算調整を取り消してから削除してね');return;}let label=typeGroup(t)==='loan'?'この貸し借り記録':'この記録';if(!confirm(isLoanExtra(t)?'この記録外の貸し借りを削除しますか？\n貸し借り残高だけ再計算します。':label+'を削除しますか？\n\n関連する残高・カード請求予定・貸し借り残高も連動して戻します。'))return;reverseTxEffect(t);txs=txs.filter(x=>x.id!==id);renderAll()}
+function deleteHistoryRecord(id){let t=txs.find(x=>x.id===id);if(!t)return;if(t.packId)return packReview(t.packId,t.packMonth);let group=loanGroupForTx(id);if(group?.adjustmentId){alert('清算済みグループの記録は、グループ解除で清算調整を取り消してから削除してね');return;}let label=typeGroup(t)==='loan'?'この貸し借り記録':'この記録';if(!confirm(isLoanExtra(t)?'この記録外の貸し借りを削除しますか？\n貸し借り残高だけ再計算します。':label+'を削除しますか？\n\n関連する残高・カード請求予定・貸し借り残高も連動して戻します。'))return;reverseTxEffect(t);txs=txs.filter(x=>x.id!==id);renderAll()}
 function toggleHistMore(){histMoreOpen=!histMoreOpen;if($('histFilterExtra'))$('histFilterExtra').classList.toggle('hidden',!histMoreOpen);if($('histMoreBtn'))$('histMoreBtn').textContent=histMoreOpen?'閉じる':'もっと';renderHistFilterStatus()}function renderHistFilterStatus(){let n=[histPeriod,histCat,histPay,histEvent].filter(Boolean).length;let reset=$('mkHistReset');if(reset){let active=!!((histKeyword||'').trim()||histType!=='all'||histStart||histEnd||n);reset.disabled=!active;reset.classList.toggle('is-inactive',!active)}let el=$('histFilterStatus');if(!el)return;el.textContent=n?'絞り込み中 '+n+'件':'';el.classList.toggle('hidden',!n||histMoreOpen)}
 function resetHistoryFilters(){
  histKeyword='';histType='all';histPeriod='';histCat='';histPay='';histEvent='';histStart='';histEnd='';
@@ -544,7 +544,7 @@ function mkHistoryTotal(rows){
 }
 function renderHistory(){renderHistFilterStatus();if(histTab==='spend'){let q=(histKeyword||'').trim().toLowerCase();let terms=q.match(/(?:[¥￥]?[0-9][0-9,，]*円?|[^\s　]+)/g)||[];let arr=txs.filter(t=>!isLoanExtra(t)&&t.type!=='loanAdjustment').filter(t=>histType==='all'||typeGroup(t)===histType||(histType==='loan'&&!!t.paymentGroupId)).filter(t=>!histCat||mkHasCategory(t,histCat)||(histCat==='手数料'&&['expense','transfer','repay','receive'].includes(t.type)&&Number(t.fee||0)>0)).filter(t=>!histPay||[t.payment,t.source,t.from,t.to].some(v=>canonicalPay(v)===histPay)).filter(t=>!histEvent||(histEvent==='__none'?!t.eventTag:t.eventTag===histEvent)).filter(t=>historyDateMatch(t.date)).filter(t=>terms.every(term=>{const plain=term.replace(/[¥￥円,，]/g,'');const corpus=[t.memo,mkSplitSummary(t),t.category,t.eventTag,t.person,recordTitle(t),recordMeta(t)].filter(Boolean).join(' ').toLowerCase();return /^\d+$/.test(plain)?[txAmount(t),t.amount,t.gross,t.points,t.coupon].filter(v=>v!=null).some(v=>String(Math.abs(v)).includes(plain)):corpus.includes(term)}));arr=mkSorted(arr,'history');$('spendHistory').innerHTML=mkSortControl('history','renderHistory()')+mkHistoryTotal(arr)+(arr.length?arr.map(t=>{let meta=[t.date,historyRecordMeta(t)].filter(Boolean).join('・');return `<div class="item"><div class="history-item-main"><div class="history-item-title">${safeHtml(recordTitle(t))}</div><div class="history-item-amt">${mkGroupAmountHtml(t)}</div></div><div class="history-item-sub"><div class="history-item-left"><button type="button" class="history-item-meta mk-history-toggle" aria-expanded="false" onclick="mkLoanMetaToggle(this)">${safeHtml(meta)}</button>${t.memo?`<div class="history-item-note">${safeHtml(t.memo)}</div>`:''}</div><div class="history-actions"><button class="ghost sm" onclick="editRecord('${t.id}')">編集</button><button class="ghost sm danger" onclick="deleteHistoryRecord('${t.id}')">削除</button></div></div></div>`}).join(''):'<div class="small" style="margin-top:12px">該当記録なし</div>')}else{let opening=Object.values(mkOpening?.balances||{}).reduce((a,b)=>a+b,0),rows=[...cashbook].reverse(),r=opening,calc=rows.map(x=>{r+=x.delta;return {...x,r}}).reverse();$('cashHistory').innerHTML=calc.length?`<table class="passbook"><thead><tr><th>日付</th><th>内容</th><th>出金</th><th>入金</th><th>残高</th></tr></thead><tbody>${calc.map(x=>`<tr><td>${x.date.slice(5).replace('-','/')}</td><td>${x.text}</td><td>${x.delta<0?yen(-x.delta):''}</td><td>${x.delta>0?yen(x.delta):''}</td><td>${yen(x.r)}</td></tr>`).join('')}</tbody></table>`:'<div class="small" style="margin-top:12px">まだ手元資金の動きはありません。</div>'}}
 function selectOptions(items,val){return items.map(x=>`<option value="${safeHtml(x[0])}" ${x[0]===val?'selected':''}>${safeHtml(x[1])}</option>`).join('')}
-function editRecord(id){let t=txs.find(x=>x.id===id);if(!t)return;if(t.opening)return mkInitialOpen();if(t.paymentGroupId)return mkGroupEdit(t);let group=loanGroupForTx(id);if(group?.adjustmentId){alert('清算済みグループの記録は、グループ解除で清算調整を取り消してから編集してね');return;}editingId=id;const editKind=document.getElementById('editRecordKind');if(editKind)editKind.textContent='｜'+recordTitle(t);
+function editRecord(id){let t=txs.find(x=>x.id===id);if(!t)return;if(t.packId)return packReview(t.packId,t.packMonth);if(t.opening)return mkInitialOpen();if(t.paymentGroupId)return mkGroupEdit(t);let group=loanGroupForTx(id);if(group?.adjustmentId){alert('清算済みグループの記録は、グループ解除で清算調整を取り消してから編集してね');return;}editingId=id;const editKind=document.getElementById('editRecordKind');if(editKind)editKind.textContent='｜'+recordTitle(t);
  if(isLoanExtra(t)){
   $('editBody').innerHTML=`<div class="small" style="margin-bottom:9px">登録日：${safeHtml(t.date)}（変更なし）</div><div class="field"><label>貸し・借り</label><select id="editExtraType"><option value="loanExtraLend" ${t.type==='loanExtraLend'?'selected':''}>貸し</option><option value="loanExtraBorrow" ${t.type==='loanExtraBorrow'?'selected':''}>借り</option></select></div><div class="field"><label>金額</label><input id="editExtraAmount" type="text" inputmode="numeric" min="1" step="1" value="${Number(t.amount)}"></div><div class="field"><label>相手</label><input id="editExtraPerson" maxlength="60" value="${safeHtml(t.person)}"></div><div class="field"><label>メモ（任意）</label><input id="editExtraMemo" maxlength="300" value="${safeHtml(t.memo||'')}"></div>`;
   compactEditLayout(t);$('editError').textContent='';$('editModal').classList.remove('hidden');return;
@@ -843,6 +843,7 @@ function mkValidateStoredSettings(state){
  for(const k of Object.keys(state.billAdjustments||{}))if(!cards.has(k.split('|')[0]))throw Error('請求先のカード設定がありません。');
  for(const [k,v] of Object.entries(state.mkPaidBills||{}))if(!cards.has(k.split('|')[0])||!object(v)||!ids.includes(v.account)||!Number.isSafeInteger(v.amount)||v.amount<0)throw Error('引落済み情報と口座の対応が正しくありません。');
  for(const [k,v] of Object.entries(state.mkBillAccounts||{})){const [card,due,...extra]=k.split('|');if(extra.length||!cards.has(card)||!mkValidRecordDate(due)||!mkBillBankAccounts(state.mkSettings).some(a=>a.id===v))throw Error('請求ごとの引落口座が正しくありません。');}
+ packValidate(state);
  if(state.mkMemoData!==undefined)mkMemoValidate(state.mkMemoData);
  return state;
 }
@@ -889,12 +890,12 @@ function allocRecorded(card){let out=[];txs.forEach((t,idx)=>{if(t.type==='expen
 function timingDay(r){let m=String(r.timing).match(/(^|[^0-9])(\d{1,2})日/);return m?Number(m[2]):null}
 function recurringForDue(card,due){return []} // Recurring expenses enter bills only through recorded transactions.
 function billItemKey(x,due){return x.kind+'|'+x.idx+'|'+due}
-function itemsForBill(card,due){return [...(mkOpening?.cards||[]).filter(x=>x.card===card&&x.due===due).map(x=>({kind:'opening',idx:x.id,date:mkOpening.startDate,label:'開始前の未払い',amount:x.amount,due})),...allocRecorded(card).filter(x=>x.due===due),...recurringForDue(card,due)].map(x=>{let a=billItemAdjustments[billItemKey(x,due)];return a!=null?{...x,originalAmount:x.amount,amount:a}:x})}
+function itemsForBill(card,due){return packCollapse([...(mkOpening?.cards||[]).filter(x=>x.card===card&&x.due===due).map(x=>({kind:'opening',idx:x.id,date:mkOpening.startDate,label:'開始前の未払い',amount:x.amount,due})),...allocRecorded(card).filter(x=>x.due===due),...recurringForDue(card,due)].map(x=>{let a=billItemAdjustments[billItemKey(x,due)];return a!=null?{...x,originalAmount:x.amount,amount:a}:x}))}
 function predictedAmount(card,due){return itemsForBill(card,due).reduce((s,x)=>s+x.amount,0)}
 function amountForBill(card,due){let a=billAdjustments[card+'|'+due];if(a&&a.status==='cancelled')return predictedAmount(card,due);if(a&&a.amount!=null)return a.amount;if(cardDefs[card].known[due]!=null)return cardDefs[card].known[due];return predictedAmount(card,due)}
 let mkBillOffset={};
 let mkPaidBills={};
-let mkBillAccounts={};
+let mkBillAccounts={}, packs=[];
 
 function mkIsPaid(card,due){return !!mkPaidBills[card+'|'+due]}
 function mkConfirmWithdrawal(card,due){
@@ -911,7 +912,7 @@ function mkConfirmWithdrawal(card,due){
 
 function visibleBills(card){const known=Object.keys(cardDefs[card].known).sort(),today=mkToday();let current=(mkOpening?.cards||[]).filter(r=>r.card===card&&!mkIsPaid(card,r.due)).map(r=>r.due).sort()[0]||known.find(d=>d>=today)||'';if(!current){const [y,m]=today.split('-').map(Number);current=mkDueDate(y,m,mkCardRule(card,today).dueDay);if(current<today)current=nextMonthlyDue(card,current)}const offset=mkBillOffset[card]||0;for(let j=0;j<Math.abs(offset);j++){if(offset>0)current=nextMonthlyDue(card,current);else{const [y,m]=current.split('-').map(Number),[yy,mm]=addMonthsYM(y,m,-1);current=mkDueDate(yy,mm,mkCardRule(card,dateISO(yy,mm,1)).dueDay)}}return [current,nextMonthlyDue(card,current)]}
 function mkShiftBill(card,step){mkBillOffset[card]=(mkBillOffset[card]||0)+step;renderAll();openBillDetail(card)}
-function renderBillItems(card,due){let items=mkSorted(itemsForBill(card,due),'bill',x=>x.amount,x=>x.date,x=>['tx','charge'].includes(x.kind)?x.idx:txs.length);if(!items.length)return '<div class="small" style="margin-top:7px">この引落分に紐づく記録はまだありません。</div>';return items.map(x=>`<div class="billline"><span>${fmtMD(x.date)}</span><span>${x.label}${x.originalAmount!=null?'<div class="item-meta">記録上 '+yen(x.originalAmount)+' → 請求 '+yen(x.amount)+'</div>':''}</span><span class="amt">${yen(x.amount)}</span>${x.kind==='tx'||x.kind==='charge'?`<span></span><span class="bill-actions"><button class="ghost bill-edit" onclick="editBillItemAmount('${x.kind}',${x.idx},'${card}','${due}')">請求額だけ修正</button><button class="ghost" onclick="editRecord(txs[${x.idx}].id);closeBillDetail()">記録を編集</button><button class="ghost" onclick="moveBillItem('${x.kind}',${x.idx},'${card}','${due}')">翌月へ</button><button class="ghost" onclick="moveBillItem('${x.kind}',${x.idx},'${card}','${due}',-1)">前月へ</button></span><span></span>`:''}</div>`).join('')}
+function renderBillItems(card,due){let items=mkSorted(itemsForBill(card,due),'bill',x=>x.amount,x=>x.date,x=>['tx','charge'].includes(x.kind)?x.idx:txs.length);if(!items.length)return '<div class="small" style="margin-top:7px">この引落分に紐づく記録はまだありません。</div>';return items.map(x=>x.kind==='pack'?packBillLine(x):`<div class="billline"><span>${fmtMD(x.date)}</span><span>${x.label}${x.originalAmount!=null?'<div class="item-meta">記録上 '+yen(x.originalAmount)+' → 請求 '+yen(x.amount)+'</div>':''}</span><span class="amt">${yen(x.amount)}</span>${x.kind==='tx'||x.kind==='charge'?`<span></span><span class="bill-actions"><button class="ghost bill-edit" onclick="editBillItemAmount('${x.kind}',${x.idx},'${card}','${due}')">請求額だけ修正</button><button class="ghost" onclick="editRecord(txs[${x.idx}].id);closeBillDetail()">記録を編集</button><button class="ghost" onclick="moveBillItem('${x.kind}',${x.idx},'${card}','${due}')">翌月へ</button><button class="ghost" onclick="moveBillItem('${x.kind}',${x.idx},'${card}','${due}',-1)">前月へ</button></span><span></span>`:''}</div>`).join('')}
 function editBillItemAmount(kind,idx,card,due){if(mkIsPaid(card,due)){alert('引落済みの請求額は変更できません。');return}let item=itemsForBill(card,due).find(x=>x.kind===kind&&x.idx===idx);if(!item)return;openMoneyPrompt('請求額だけ修正',item.amount,(v)=>{billItemAdjustments[billItemKey(item,due)]=v;renderAll();openBillDetail(card)},{min:0,hint:'元の支出記録の購入金額は変わりません。'})}
 function moveBillItem(kind,idx,card,due,direction=1){if(mkIsPaid(card,due)){alert('引落済みの請求は移動できません。');return}let next=nextMonthlyDue(card,due);if(direction<0){let [y,m]=due.split('-').map(Number);[y,m]=addMonthsYM(y,m,-1);next=mkDueDate(y,m,mkCardRule(card,dateISO(y,m,1)).dueDay)}if(kind==='tx')txs[idx].billOverride=next;else if(kind==='charge')txs[idx].billOverride=next;renderAll();openBillDetail(card)}
 function reconcileBox(card,due){let st=statusForBill(card,due),pred=predictedAmount(card,due),actual=amountForBill(card,due);return `<div class="reconcile"><div class="subhead">カード会社の確定額と照合</div><div class="small">アプリ予測 ${yen(pred)}。通知・明細の確定額を入力して照合できます。</div><div class="field"><label>実際の請求確定額</label><input id="actual-${card}-${due}" type="text" inputmode="numeric" value="${st==='confirmed'&&actual?actual:''}" placeholder="金額"></div><div class="grid2"><button class="outline" onclick="checkBillAmount('${card}','${due}')">差額を見る</button><button class="btn" onclick="confirmBillAmount('${card}','${due}')">この金額で確定</button></div><div id="diff-${card}-${due}" class="small" style="margin-top:7px"></div></div>`}
@@ -954,6 +955,7 @@ async function mkSetBillAccount(card,due,account){
 function openBillDetail(card,selectedDue=''){
  if($('billModal').classList.contains('hidden'))delete mkSortState.bill;
  const c=cardDefs[card],[a,b]=selectedDue&&mkValidRecordDate(selectedDue)?[selectedDue,nextMonthlyDue(card,selectedDue)]:visibleBills(card);
+ $('billModal').dataset.card=card;$('billModal').dataset.due=a;
  $('billTitle').textContent=c.name+' 請求内訳';
  const nav=`<div class="mk-bill-nav"><button class="outline" onclick="mkShiftBill('${card}',-1)">‹ 前の月</button><button class="outline" onclick="mkShiftBill('${card}',1)">次の月 ›</button></div>`;
  const blocks=[a,b].map((due,i)=>{
@@ -1049,7 +1051,7 @@ function renderDue(){
  $('cards').innerHTML=mkSettings.cards.map(c=>c.id).map(cardRow).join('');
 }
 function recurringMeta(r){const label=mkSettings.pays.find(x=>x[0]===r.finalSource)?.[1]||r.finalSource||'';let info=recCycleText(r)+'　'+(r.route||'')+(label?' → '+label:'');let next='';if(r.autoRecord){try{const date=mkRecurringDate(r,r.generatedCount||0);next=(r.limited&&((r.count>0&&r.generatedCount>=r.count)||(r.endDate&&date>r.endDate)))?'予定回数・期間が終了しています':'次回記録：'+date;next+=' ／ 記録済み '+(r.generatedCount||0)+'回'}catch(e){next='日付設定を確認してください'}}return safeHtml(info)+'<br>'+safeHtml(next)+(next?'<br>':'')+'<span class="cat-mini">'+safeHtml(r.category||'支出集計対象外')+'</span>'}
-function renderRecurring(){$('mkRecurringOrder').textContent=mkRecurringOrdering?'完了':'並び替え';$('recurringList').innerHTML=recurring.map((r,i)=>`<div class="item" data-rec-index="${i}"><div class="rec-wrap"><div class="rec-main"><div class="item-title">${safeHtml(r.name)}${r.autoRecord?' <span class="pill">自動記録</span>':' <span class="pill">メモのみ</span>'}${r.limited?' <span class="pill">期間限定</span>':''}${r.paused?' <span class="pill">停止中</span>':''}</div><div class="item-meta">${recurringMeta(r)}</div></div><div class="rec-side"><strong>${yen(r.amount)}</strong><div class="rec-actions" ${mkRecurringOrdering?'hidden':''}><button class="ghost sm" onclick="editRecurring(${i})">編集</button><button class="ghost sm mk-recurring-pause" onclick="toggleRecurringPause(${i})">${r.paused?'再開':'停止'}</button></div>${mkRecurringOrdering?`<button type="button" class="mk-rec-grip" aria-label="${safeHtml(r.name)}を移動（矢印キーでも操作可）" onpointerdown="mkRecDragStart(event,${i})" onkeydown="mkRecKey(event,${i})">☰</button>`:''}</div></div></div>`).join('')}
+function renderRecurring(){packListRender();$('mkRecurringOrder').textContent=mkRecurringOrdering?'完了':'並び替え';$('recurringList').innerHTML=recurring.map((r,i)=>!mkRecurringOrdering&&packOwner(r)?'':`<div class="item" data-rec-index="${i}"><div class="rec-wrap"><div class="rec-main"><div class="item-title">${safeHtml(r.name)}${r.autoRecord?' <span class="pill">自動記録</span>':' <span class="pill">メモのみ</span>'}${r.limited?' <span class="pill">期間限定</span>':''}${r.paused?' <span class="pill">停止中</span>':''}</div><div class="item-meta">${recurringMeta(r)}</div></div><div class="rec-side"><strong>${yen(r.amount)}</strong><div class="rec-actions" ${mkRecurringOrdering?'hidden':''}><button class="ghost sm" onclick="editRecurring(${i})">編集</button><button class="ghost sm mk-recurring-pause" onclick="toggleRecurringPause(${i})">${r.paused?'再開':'停止'}</button></div>${mkRecurringOrdering?`<button type="button" class="mk-rec-grip" aria-label="${safeHtml(r.name)}を移動（矢印キーでも操作可）" onpointerdown="mkRecDragStart(event,${i})" onkeydown="mkRecKey(event,${i})">☰</button>`:''}</div></div></div>`).join('')}
 function toggleRecurringForm(force){if(force!==true&& !$('mkRecurringModal').classList.contains('hidden')){cancelRecurringEdit();return}recurringEditIndex=-1;$('mkRecurringDelete').classList.add('hidden');$('mkRecurringModal').classList.remove('hidden')}
 function setRecType(t,b){recType=t;document.querySelectorAll('#recTypeBtns .mini').forEach(x=>x.classList.remove('active'));b.classList.add('active');$('limitedFields').classList.toggle('hidden',t!=='limited')}
 function pickRecCat(){openPicker('支出カテゴリ',[{label:'支出集計対象外',value:''},...cats.map(c=>({label:c,value:c}))],(v,l)=>{recCategory=v;$('recCatBtn').firstElementChild.textContent=l})}
@@ -1057,7 +1059,7 @@ function routeTarget(route){return mkSettings.routeTokens.find(([label])=>route.
 function updateRecCycleFields(){let c=$('recCycle').value;$('recIntervalWrap').classList.toggle('hidden',!['days','weeks','months'].includes(c))}
 function recCycleText(r){let names={monthly:'毎月',weekly:'毎週',biweekly:'2週間ごと',months2:'2ヶ月ごと',months3:'3ヶ月ごと',months6:'6ヶ月ごと',yearly:'毎年',days:'指定日数ごと',weeks:'指定週数ごと',months:'指定月数ごと',custom:'その他・不定期'};return (names[r.cycle]||r.timing||'周期未設定')+(r.interval?'（'+r.interval+'）':'')+(r.payRule?'・'+r.payRule:'')}
 function saveRecurringLegacy(){let name=$('recName').value.trim(),amount=moneyNum($('recAmount').value),cycle=$('recCycle').value,route=$('recRoute').value.trim(),count=Number($('recCount').value||0),interval=Number($('recInterval').value||0),start=$('recStart').value,payRule=$('recPayRule').value.trim(),next=$('recNext').value,endDate=$('recEnd').value,finalSource=$('recFinalSource').value,memo=$('recMemo').value.trim();$('recError').textContent='';if(!name||amount<=0){$('recError').textContent='名前と金額を確認してね';return}if(['days','weeks','months'].includes(cycle)&&interval<=0){$('recError').textContent='指定周期の間隔を入力してね';return}if(start&&endDate&&endDate<start){$('recError').textContent='終了日は開始日以降にしてね';return}let old=recurringEditIndex>=0?recurring[recurringEditIndex]:null;let timing=recCycleText({cycle,interval,payRule});let obj={name,amount,timing,cycle,interval,start,payRule,next,endDate,route,finalSource,memo,target:old?.target||'',category:recCategory,limited:recType==='limited',count:recType==='limited'?count:0,paused:old?!!old.paused:false,event:old?.event||''};if(recType==='limited'&&count<=0&&!endDate){$('recError').textContent='期間限定は回数または終了日を入れてね';return}try{Object.assign(obj,mkRecurringOptions(obj,old))}catch(e){$('recError').textContent=e.message;return}if(recType==='limited'&&$('recMakeEvent').checked&&count>0){let eventName=old&&old.event?old.event:name;let existing=eventsData.find(e=>e.name===eventName);if(!existing)eventsData.unshift({id:'ev'+Date.now(),name:eventName,start:'',end:'',budget:amount*count,catBudgets:{},archived:false,baseSpent:0});obj.event=eventName}if(recurringEditIndex>=0)recurring[recurringEditIndex]={...recurring[recurringEditIndex],...obj};else recurring.push(obj);cancelRecurringEdit();renderAll();mkRecurringRun()}
-function editRecurring(i){let r=recurring[i];recurringEditIndex=i;$('mkRecurringModal').classList.remove('hidden');$('mkRecurringDelete').classList.remove('hidden');$('recAuto').checked=r.autoRecord===true;$('recName').value=r.name;$('recAmount').value=r.amount;$('recCycle').value=r.cycle||'custom';$('recStart').value=r.start||'';$('recPayRule').value=r.payRule||(!r.cycle?r.timing||'':'');$('recInterval').value=r.interval||'';$('recNext').value=r.next||'';$('recEnd').value=r.endDate||'';$('recRoute').value=r.route||'';$('recFinalSource').value=r.finalSource||'';$('recMemo').value=r.memo||'';updateRecCycleFields();recCategory=r.category||'';$('recCatBtn').firstElementChild.textContent=r.category||'支出集計対象外';recType=r.limited?'limited':'normal';document.querySelectorAll('#recTypeBtns .mini').forEach((b,j)=>b.classList.toggle('active',(j===1)===!!r.limited));$('limitedFields').classList.toggle('hidden',!r.limited);$('recCount').value=r.count||'';$('recMakeEvent').checked=!!r.event;refreshMoneyInputs();scrollTo(0,$('recurringForm').offsetTop-80)}
+function editRecurring(i){if(packOwner(recurring[i]))return packEdit(packOwner(recurring[i]).id);let r=recurring[i];recurringEditIndex=i;$('mkRecurringModal').classList.remove('hidden');$('mkRecurringDelete').classList.remove('hidden');$('recAuto').checked=r.autoRecord===true;$('recName').value=r.name;$('recAmount').value=r.amount;$('recCycle').value=r.cycle||'custom';$('recStart').value=r.start||'';$('recPayRule').value=r.payRule||(!r.cycle?r.timing||'':'');$('recInterval').value=r.interval||'';$('recNext').value=r.next||'';$('recEnd').value=r.endDate||'';$('recRoute').value=r.route||'';$('recFinalSource').value=r.finalSource||'';$('recMemo').value=r.memo||'';updateRecCycleFields();recCategory=r.category||'';$('recCatBtn').firstElementChild.textContent=r.category||'支出集計対象外';recType=r.limited?'limited':'normal';document.querySelectorAll('#recTypeBtns .mini').forEach((b,j)=>b.classList.toggle('active',(j===1)===!!r.limited));$('limitedFields').classList.toggle('hidden',!r.limited);$('recCount').value=r.count||'';$('recMakeEvent').checked=!!r.event;refreshMoneyInputs();scrollTo(0,$('recurringForm').offsetTop-80)}
 function cancelRecurringEdit(){ $('recAuto').checked=false;recurringEditIndex=-1;recType='normal';recCategory='';['recName','recAmount','recRoute','recCount','recStart','recPayRule','recInterval','recNext','recEnd','recMemo'].forEach(id=>$(id).value='');$('recCycle').value='monthly';$('recFinalSource').value='';updateRecCycleFields();$('recCatBtn').firstElementChild.textContent='選んでください';$('recMakeEvent').checked=false;$('recError').textContent='';$('limitedFields').classList.add('hidden');document.querySelectorAll('#recTypeBtns .mini').forEach((b,j)=>b.classList.toggle('active',j===0));$('mkRecurringModal').classList.add('hidden');$('mkRecurringDelete').classList.add('hidden')}
 function mkDeleteRecurring(){if(recurringEditIndex<0)return;if(!confirm('この定期支払いを削除しますか？'))return;recurring.splice(recurringEditIndex,1);cancelRecurringEdit();renderAll()}
 function toggleRecurringPause(i){const r=recurring[i];if(r.paused&&r.autoRecord&&!confirm('再開すると停止中に到来した分も記録します。不要な分は履歴から削除できます。再開しますか？'))return;r.paused=!r.paused;renderAll();mkRecurringRun()}
@@ -1510,6 +1512,7 @@ function mkTodoItems(){
    list.push({...t,title:t.person+(net<0?'に '+yen(-net)+' 返す':'から '+yen(net)+' 返してもらう'),kind:'loan'});
   }else list.push({...t,kind:'manual'});
  }
+ list.push(...packTodos(today));
  return list.sort((a,b)=>(a.due||'9999-99-99').localeCompare(b.due||'9999-99-99')||Number(b.kind==='fund'||b.emphasis)-Number(a.kind==='fund'||a.emphasis)||Number(b.auto)-Number(a.auto));
 }
 let mkTodoExpanded=false,mkTodoEditingId=null,mkTodoEditingPerson=null;
@@ -1524,9 +1527,9 @@ function renderTodos(){
  const more=$('mkTodoMore');more.hidden=items.length<=5;more.textContent=mkTodoExpanded?'閉じる ▲':'もっと見る ▼';mkTodoSections();
 }
 function mkTodoGet(id){return mkTodoItems().find(x=>(x.key||x.id)===id)}
-function mkTodoOpen(id){const t=mkTodoGet(id);if(!t)return;if(t.kind==='group'){mkGroupLoanView=true;mkGroupExpanded=t.paymentGroupId;openOther('loans');renderLoans();return;}if(t.kind==='withdraw'){nav('due',document.querySelectorAll('.nav')[3]);mkBillOffset[t.card]=0;const base=visibleBills(t.card)[0];let [y,m]=base.split('-').map(Number),[ty,tm]=t.due.split('-').map(Number);mkBillOffset[t.card]=(ty-y)*12+(tm-m);openBillDetail(t.card)}else if(t.kind==='check'){nav('due',document.querySelectorAll('.nav')[3]);openBillDetail(t.card)}else if(t.kind==='fund'){nav('due',document.querySelectorAll('.nav')[3])}else if(t.kind==='loan'){loanActivePerson=t.person;loanExpandedPerson=t.person;loanArchiveView=false;openOther('loans');renderLoans()}else mkTodoEdit(t)}
+function mkTodoOpen(id){const t=mkTodoGet(id);if(t?.kind==='pack')return packReview(t.pid,t.month);if(!t)return;if(t.kind==='group'){mkGroupLoanView=true;mkGroupExpanded=t.paymentGroupId;openOther('loans');renderLoans();return;}if(t.kind==='withdraw'){nav('due',document.querySelectorAll('.nav')[3]);mkBillOffset[t.card]=0;const base=visibleBills(t.card)[0];let [y,m]=base.split('-').map(Number),[ty,tm]=t.due.split('-').map(Number);mkBillOffset[t.card]=(ty-y)*12+(tm-m);openBillDetail(t.card)}else if(t.kind==='check'){nav('due',document.querySelectorAll('.nav')[3]);openBillDetail(t.card)}else if(t.kind==='fund'){nav('due',document.querySelectorAll('.nav')[3])}else if(t.kind==='loan'){loanActivePerson=t.person;loanExpandedPerson=t.person;loanArchiveView=false;openOther('loans');renderLoans()}else mkTodoEdit(t)}
 function mkTodoAdd(){mkTodoShow(null,null)}
-function mkTodoEditById(id){if(mkTodoGet(id)?.kind==='group')return mkTodoOpen(id);const t=mkTodoGet(id);if(t)mkTodoEdit(t)}
+function mkTodoEditById(id){if(['group','pack'].includes(mkTodoGet(id)?.kind))return mkTodoOpen(id);const t=mkTodoGet(id);if(t)mkTodoEdit(t)}
 function mkTodoEdit(t){mkTodoShow(t,null)}
 function mkTodoShow(t,person){
  mkTodoEditingId=t?(t.key||t.id):null;mkTodoEditingPerson=person||null;
@@ -1615,7 +1618,7 @@ function mkLoanTodoFromButton(btn){
 function mkState(){return {
   mkSettings,mkOpening,
   txs,loans,cashbook,snapshots,wishes,recurring,eventsData,mkTodos,mkTodoHidden,mkMemoData,mkPaymentGroups,mkEventFixed,
-  billAdjustments,billItemAdjustments,mkPaidBills,mkBillAccounts,deletedEventNames,
+  billAdjustments,billItemAdjustments,mkPaidBills,mkBillAccounts,packs,deletedEventNames,
   loanArchivedPeople,loanGroups,loanGroupSerial,
   monthlyBudget,categoryBudgets,monthlyBudgetHistory,categoryBudgetHistory,chargeDefaults,
   balances:Object.fromEntries(Object.entries(balances).map(([key,val])=>[key,val.v]))
@@ -1643,6 +1646,7 @@ function mkRestoreState(state){
   if(Array.isArray(state.mkTodos))mkTodos=state.mkTodos;
   if(state.mkTodoHidden&&typeof state.mkTodoHidden==='object')mkTodoHidden=state.mkTodoHidden;
   if(state.billAdjustments&&typeof state.billAdjustments==='object')billAdjustments=state.billAdjustments;
+  packs=structuredClone(state.packs||[]);
   mkBillAccounts=structuredClone(state.mkBillAccounts||{});
   if(state.mkPaidBills&&typeof state.mkPaidBills==='object'&&!Array.isArray(state.mkPaidBills))mkPaidBills=state.mkPaidBills;
   if(state.billItemAdjustments&&typeof state.billItemAdjustments==='object')billItemAdjustments=state.billItemAdjustments;
@@ -2595,7 +2599,7 @@ function mkBundleCalculate(total,baseCategory,rows){
 }
 function mkBundleOpen(){
  let d=$('mkBundleDialog');if(!d){d=document.createElement('dialog');d.id='mkBundleDialog';document.body.append(d)}
- const eligible=recurring.map((r,i)=>({r,i})).filter(({r})=>!r.autoRecord&&!r.paused);
+ const eligible=recurring.map((r,i)=>({r,i})).filter(({r})=>!r.autoRecord&&!r.paused&&!packOwner(r));
  d.innerHTML='<div class="row mk-popup-head"><strong>合算請求を記録</strong><button type="button" class="ghost" onclick="$(\'mkBundleDialog\').close()">閉じる</button></div><p class="small">請求総額に含まれる定期払いを選びます。自動記録・停止中の項目は対象外です。次の画面で確認してから保存します。</p><div class="field"><label>請求の名前</label><input id="mkBundleName" value="ドコモ携帯料金"></div><div class="field"><label>請求総額</label><input id="mkBundleTotal" type="number" min="1" step="1" inputmode="numeric"></div><div class="field"><label>残りの金額のカテゴリ</label><select id="mkBundleBase"><option value="">選んでください</option>'+cats.map(c=>'<option '+(/通信/.test(c)?'selected':'')+'>'+safeHtml(c)+'</option>').join('')+'</select></div><div class="field"><label>支払方法</label><select id="mkBundlePay">'+pays.filter(([k])=>!mkHiddenPay(k)).map(([k,n])=>'<option value="'+safeHtml(k)+'" '+(/^dカード/i.test(n)?'selected':'')+'>'+safeHtml(n)+'</option>').join('')+'</select></div><div id="mkBundleRows">'+eligible.map(({r,i})=>'<div class="mk-bundle-row" data-index="'+i+'"><input type="checkbox" aria-label="'+safeHtml(r.name)+'を含める" '+(/ドコモ|docomo/i.test(r.route||'')?'checked':'')+'><span>'+safeHtml(r.name)+'<small>'+safeHtml(r.category||'カテゴリ未設定')+'</small></span><input type="number" min="0" step="1" inputmode="numeric" aria-label="'+safeHtml(r.name)+'の金額" value="'+Number(r.amount||0)+'"></div>').join('')+'</div><p id="mkBundlePreview" class="small" role="status"></p><p id="mkBundleError" class="small" role="alert"></p><button type="button" class="btn" onclick="mkBundleApply()">記録画面で確認</button>';
  d.oninput=mkBundlePreview;d.onchange=mkBundlePreview;d.showModal();mkBundlePreview();
 }
@@ -2613,4 +2617,196 @@ function mkBundleApply(){
   $('categoryBtn').firstElementChild.textContent=category;eventTag='';mkEventMemoSelected='';updateForm();mkSplitRender();renderPayBtns();refreshMoneyInputs();mkCandidateReset();
   $('recordError').textContent='日付と請求総額を確認して記録してください。同じ請求を登録済みの場合は、その記録を編集してください。';
  }catch(e){$('mkBundleError').textContent=e.message}
+}
+
+// Monthly combined statements. Only the individual expenses carry money.
+function packOwner(r){return r?.autoId&&packs.find(p=>p.lines.some(l=>l.members.some(m=>m.id===r.autoId)))}
+function packDate(month,day,offset=0){
+ const [y,m]=month.split('-').map(Number),[yy,mm]=addMonthsYM(y,m,offset);
+ return mkDueDate(yy,mm,Number(day)||31)
+}
+function packMonth(offset=0){return packDate(mkToday().slice(0,7),1,offset).slice(0,7)}
+function packRows(id,month,rows=txs){return rows.filter(t=>t.packId===id&&t.packMonth===month)}
+function packSum(rows){return rows.reduce((v,r)=>v+r.amount,0)}
+function packValidate(s){
+ const fail=()=>{throw Error('合算請求の設定・内訳を確認してください。')};
+ const valid=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(id);
+ const day=d=>Number.isInteger(d)&&d>=1&&d<=31;
+ const ids=new Set(),used=new Set();
+ if(s.packs!==undefined&&!Array.isArray(s.packs))fail();
+ for(const p of s.packs||[]){
+  if(!valid(p.id)||ids.has(p.id)||p.start<'2000-01'||p.start>'2199-12'||!p.name?.trim()||!mkValidRecordDate(p.start+'-01')||!day(p.close)||!day(p.check)||![0,1,2].includes(p.offset)||!s.mkSettings.cards.some(c=>c.id===p.card)||!Array.isArray(p.lines)||!p.lines.length)fail();
+  ids.add(p.id);
+  for(const l of p.lines){
+   if(!l.name?.trim()||!Array.isArray(l.members)||(!l.members.length&&!l.variable)||l.variable&&!cats.includes(l.category))fail();
+   for(const m of l.members){
+    const r=s.recurring.find(r=>r.autoId===m.id);
+    if(!r||r.autoRecord||r.paused||used.has(m.id)||!day(m.day)||!cats.includes(r.category)||!mkValidMoney(r.amount,1))fail();
+    used.add(m.id)
+   }
+  }
+ }
+ for(const t of s.txs||[])if(t.packId&&(!valid(t.packId)||!mkValidRecordDate(t.packMonth+'-01')||!mkValidRecordDate(t.packDate)||!Number.isInteger(t.packLine)||!mkValidMoney(t.amount,1)||t.type!=='expense'||!mkValidRecordDate(t.billOverride)))fail()
+}
+function packTodos(today){
+ const out=[];
+ for(const p of packs){
+  if(!p.notify)continue;
+  for(let month=p.start;month<=today.slice(0,7);month=packDate(month,1,1).slice(0,7)){
+   const due=packDate(month,p.check,p.offset);
+   if(due>today)break;
+   if(!packRows(p.id,month).length)out.push({kind:'pack',key:'pack|'+p.id+'|'+month,pid:p.id,month,due,auto:true,title:p.name+'の請求を確認（'+month.replace('-','年')+'月分）'})
+  }
+ }
+ return out
+}
+function packCollapse(items){
+ const groups=new Map(),out=[];
+ for(const x of items){
+  const t=x.kind==='tx'&&txs[x.idx];if(!t?.packId){out.push(x);continue}
+  const k=[t.packId,t.packMonth,t.packLine].join('|');
+  if(!groups.has(k)){const row={...x,kind:'pack',date:t.packDate,label:t.packLabel,amount:0,parts:[],pid:t.packId,month:t.packMonth};groups.set(k,row);out.push(row)}
+  const r=groups.get(k);r.parts.push({...x,label:t.memo});r.amount+=x.amount
+ }
+ return out
+}
+function packBillLine(x){
+ return '<details class="pk-line"><summary>'+fmtMD(x.date)+'　'+safeHtml(x.label)+'　<strong>'+yen(x.amount)+'</strong></summary>'+packParts(x.parts)+'<button class="outline sm" onclick="packReview(\''+x.pid+'\',\''+x.month+'\')">合算請求を確認</button></details>'
+}
+function packParts(rows){return rows.map(r=>'<div class="row small"><span>'+safeHtml(r.memo||r.label)+'</span><strong>'+yen(r.amount)+'</strong></div>').join('')}
+function packShow(title,html){
+ const d=$('packDialog');d.innerHTML='<div class="row mk-popup-head"><strong>'+safeHtml(title)+'</strong><button class="ghost" onclick="this.closest(\'dialog\').close()">閉じる</button></div>'+html+'<p role="alert" class="neg" id="pkError"></p>';
+ if(!d.open)d.showModal();d.scrollTop=0
+}
+function packListRender(){
+ const list=$('packList');if(!list)return;const pending=packTodos(mkToday());
+ list.innerHTML=packs.map(p=>{
+  const done=txs.filter(t=>t.packId===p.id).map(t=>t.packMonth).sort().at(-1);
+  const month=pending.find(t=>t.pid===p.id)?.month||done||p.start;
+  const rows=packRows(p.id,month);
+  return '<details class="pk-line"><summary>'+safeHtml(p.name)+'　'+month+'　'+(rows.length?yen(packSum(rows))+' 確認済み':'未記録')+'</summary><div class="small">毎月'+(p.close===31?'末':p.close+'日')+'締め・'+['当月','翌月','翌々月'][p.offset]+p.check+'日確認</div>'+ (rows.length?packSummary(rows):p.lines.map(l=>'<p>'+safeHtml(l.name)+'　'+yen(packSum(l.members.map(m=>recurring.find(r=>r.autoId===m.id))))+(l.variable?' ＋ 変動分':'')+'</p>').join(''))+'<div class="choice-row"><button class="outline" onclick="packEdit(\''+p.id+'\')">編集</button><button class="ghost" onclick="packReview(\''+p.id+'\',\''+month+'\')">月を選択・確認</button></div></details>'
+ }).join('')
+}
+function packSummary(rows){
+ return [...new Set(rows.map(t=>t.packLine))].map(i=>{const a=rows.filter(t=>t.packLine===i);return '<div class="pk-line"><strong>'+safeHtml(a[0].packLabel)+'　'+yen(packSum(a))+'</strong>'+packParts(a)+'</div>'}).join('')
+}
+function packManage(){
+ packShow('合算請求の管理','<button class="btn" onclick="packEdit()">＋ グループを追加</button><button class="outline" onclick="packEdit(null,true)">ドコモの例から作成</button>'+packs.map(p=>'<div class="row item"><strong>'+safeHtml(p.name)+'</strong><button class="ghost" onclick="packEdit(\''+p.id+'\')">編集</button></div>').join('')+'<p class="small">毎月の確認は定期支払い一覧からも開けます。</p><button class="outline" onclick="this.closest(\'dialog\').close();mkBundleOpen()">従来の単発合算を記録</button>')
+}
+function pkField(label,id,value='',type='text'){return '<label class="field">'+safeHtml(label)+'<input id="'+id+'" type="'+type+'" value="'+safeHtml(value)+'" '+(type==='number'?'min="0" step="1" inputmode="numeric"':'')+'></label>'}
+function pkSelect(label,id,values,value){return '<label class="field">'+safeHtml(label)+'<select id="'+id+'">'+values.map(([k,v])=>'<option value="'+safeHtml(k)+'" '+(String(k)===String(value)?'selected':'')+'>'+safeHtml(v)+'</option>').join('')+'</select></label>'}
+var pkDraft,pkCandidates;
+function packEdit(id=null,example=false){
+ const p=packs.find(p=>p.id===id);
+ pkCandidates=recurring.map((r,i)=>({...r,index:i,autoId:r.autoId||crypto.randomUUID()})).filter(r=>!r.paused&&(!packOwner(r)||packOwner(r).id===id)&&(!r.cycle||r.cycle==='monthly'));
+ const line=(name,variable,match)=>({name,variable,category:'通信費',members:pkCandidates.filter(r=>match.test(r.name)).map(r=>({id:r.autoId,day:1}))});
+ pkDraft=p?structuredClone(p):{id:crypto.randomUUID(),name:example?'ドコモ':'',start:packMonth(-1),close:31,check:16,offset:1,notify:true,card:mkSettings.cards.find(c=>/^dカード/i.test(c.name))?.id||'',lines:example?[line('ドコモご利用料金','携帯料金',/ファミクラ|めちゃコミ|クックパッド/),line('ドコモ決済サービス','',/ジョルテ|U-NEXT/i)]:[line('','',/$^./)]};
+ const a=pkDraft;
+ packShow('合算請求グループ'+(p?'を編集':'を追加'),pkField('グループ名','pkName',a.name)+pkField('確認を始める利用月','pkStart',a.start,'month')+pkSelect('支払カード','pkCard',[['','選択してください'],...mkSettings.cards.map(c=>[c.id,c.name])],a.card)+'<div class="grid2">'+pkField('締め日（31＝末日）','pkClose',a.close,'number')+pkSelect('確認する月','pkOffset',[[0,'当月'],[1,'翌月'],[2,'翌々月']],a.offset)+'</div>'+pkField('確認日（31＝末日）','pkCheck',a.check,'number')+'<label><input type="checkbox" id="pkNotify" '+(a.notify?'checked':'')+'> やることに自動追加</label><p class="small">毎月の定期払いを明細ごとに選び、支出日を指定します。選んだ項目の単独自動記録は停止します。過去に登録した支出は残ります。</p><div id="pkLines"></div><button class="outline" onclick="pkAddLine()">＋ カード明細を追加</button><div class="choice-row">'+(p?'<button class="outline neg" onclick="pkRemove()">グループを解除</button>':'')+'<button class="btn" onclick="pkSave()">保存</button></div>');
+ a.lines.forEach(pkAddLine)
+}
+function pkAddLine(l={name:'',variable:'',members:[],category:'通信費'}){
+ const box=document.createElement('div');box.className='pk-line';const k=crypto.randomUUID();box.dataset.key=k;
+ box.innerHTML=pkField('カード明細名','n'+k,l.name)+pkField('変動分の名称（固定のみなら空欄）','v'+k,l.variable)+pkSelect('変動分のカテゴリ','c'+k,cats.map(c=>[c,c]),l.category)+'<div class="small">定期払いを選択 ／ 利用日</div>'+pkCandidates.map((r,i)=>{
+  const m=l.members.find(m=>m.id===r.autoId);return '<div class="pk-pick"><label><input type="checkbox" data-pick="'+i+'" '+(m?'checked':'')+'> '+safeHtml(r.name)+' '+yen(r.amount)+'</label><input type="number" min="1" max="31" aria-label="'+safeHtml(r.name)+'の利用日" value="'+(m?.day||timingDay(r)||1)+'"></div>'
+ }).join('')+'<button class="outline sm" onclick="this.parentElement.remove()">この明細を外す</button>';$('pkLines').append(box)
+}
+async function pkCommit(build){
+ try{const next=build(structuredClone(mkState()));mkValidateStoredSettings(next);await mkSaveLocalChange(()=>next);$('packDialog').close();const bill=$('billModal');if(!bill.classList.contains('hidden')&&bill.dataset.card)openBillDetail(bill.dataset.card,bill.dataset.due);return true}
+ catch(e){$('pkError').textContent=e.message;$('pkError').scrollIntoView?.({block:'nearest'});return false}
+}
+function pkRemove(){
+ if(!confirm('グループを解除しますか？ 記録済みの支出は残ります。定期払いはメモのみに戻ります。'))return;
+ return pkCommit(s=>{s.packs=s.packs.filter(p=>p.id!==pkDraft.id);return s})
+}
+function pkSave(){
+ if([...$('pkLines').querySelectorAll('[data-pick]:checked')].some(el=>pkCandidates[Number(el.dataset.pick)].autoRecord)&&!confirm('選択した定期払いの単独自動記録を停止します。すでに記録された分は残ります。よろしいですか？'))return;
+ return pkCommit(s=>{
+  const p={id:pkDraft.id,name:$('pkName').value.trim(),card:$('pkCard').value,start:$('pkStart').value,close:Number($('pkClose').value),offset:Number($('pkOffset').value),check:Number($('pkCheck').value),notify:$('pkNotify').checked};
+  p.lines=[...$('pkLines').children].map(box=>{
+   const k=box.dataset.key;
+   const members=[...box.querySelectorAll('[data-pick]:checked')].map(el=>{
+    const r=pkCandidates[Number(el.dataset.pick)],target=s.recurring[r.index];
+    if(!target||r.name!==target.name||target.autoId&&r.autoId!==target.autoId)throw Error('定期払いを開き直してください。');
+    target.autoId=r.autoId;target.autoRecord=false;return {id:r.autoId,day:Number(el.closest('.pk-pick').lastElementChild.value)}
+   });
+   return {name:$('n'+k).value.trim(),variable:$('v'+k).value.trim(),category:$('c'+k).value,members}
+  });
+  if(!mkValidRecordDate(p.start+'-01')||p.start<'2000-01'||p.start>'2199-12')throw Error('開始月を確認してください。');
+  if(!p.offset&&p.check<p.close)throw Error('確認日は締め日以降にしてください。');
+  const idx=s.packs.findIndex(a=>a.id===p.id);if(idx<0)s.packs.push(p);else s.packs[idx]=p;return s
+ })
+}
+function pkReplace(s,id,month,rows){
+ const before=s.txs,old=packRows(id,month,before);
+ for(const t of [...old,...rows]){
+  const key=t.payment+'|'+t.billOverride;
+  if(s.mkPaidBills[key]||statusForBill(t.payment,t.billOverride)==='confirmed')throw Error('引落反映済み・確定済みの請求です。訂正する場合は先に反映・確定を取り消してください。')
+ }
+ const keep=before.filter(t=>!old.includes(t)),next=[...rows,...keep];
+ const positions=new Map(next.map((t,i)=>[t,i])),adjustments={};
+ for(const [k,v] of Object.entries(s.billItemAdjustments)){
+  const [kind,i,due]=k.split('|'),t=before[Number(i)];
+  if(['tx','charge'].includes(kind)&&t){if(positions.has(t))adjustments[[kind,positions.get(t),due].join('|')]=v}
+  else adjustments[k]=v
+ }
+ s.txs=next;s.billItemAdjustments=adjustments;return s
+}
+function packReview(id,month){
+ const p=packs.find(a=>a.id===id),rows=packRows(id,month);
+ const title=rows[0]?.packName||p?.name||'合算請求';
+ const field=pkField('利用月','pkMonth',month,'month');
+ if(rows.length){
+  packShow(title+'・確認済み',field+'<div class="pk-total">合計　'+yen(packSum(rows))+'</div><p class="small">'+safeHtml(cardDefs[rows[0].payment]?.name)+' ／ 明細利用日 '+rows[0].packDate+'</p>'+packSummary(rows)+'<div class="choice-row"><button class="outline neg" id="pkUndo">この月の記録を取り消す</button><button class="ghost" id="pkCorrect">内訳を訂正</button></div>');
+  $('pkUndo').onclick=()=>{if(confirm(month+' の合算請求に含まれる支出 '+rows.length+'件を取り消しますか？'))return pkCommit(s=>pkReplace(s,id,month,[]))};
+  $('pkCorrect').onclick=()=>{
+   packShow(title+'・内訳を訂正',rows.map((r,i)=>pkField(r.date+' '+r.memo,'pkAmt'+i,r.amount,'number')).join('')+'<div class="pk-total" id="pkTotal"></div><button class="btn" id="pkUpdate">更新する</button>');
+   const read=()=>rows.map((r,i)=>{const amount=Number($('pkAmt'+i).value);if(!mkValidMoney(amount,1))throw Error('金額は1円以上の整数にしてください。');return {...r,amount,paid:amount,billed:amount}});
+   const preview=()=>{try{$('pkTotal').textContent='合計　'+yen(packSum(read()))}catch(e){$('pkTotal').textContent=e.message}};
+   $('packDialog').querySelectorAll('input').forEach(el=>el.oninput=preview);preview();
+   $('pkUpdate').onclick=()=>pkCommit(s=>pkReplace(s,id,month,read()))
+  }
+ }else if(!p||month<p.start||!mkValidRecordDate(month+'-01')){
+  packShow(title,field+'<p>対象月の記録がありません。開始月を確認してください。</p>')
+ }else{
+  const date=packDate(month,p.close);
+  packShow(title+'・請求を確認',field+'<div class="small">'+safeHtml(cardDefs[p.card].name)+' ／ 明細利用日 '+date+'</div>'+p.lines.map((l,i)=>{
+   const a=l.members.map(m=>recurring.find(r=>r.autoId===m.id));
+   return '<div class="pk-line">'+pkField(l.name+' の請求額','pkCharge'+i,l.variable?'':packSum(a),'number')+a.map((r,j)=>'<div class="pk-pick"><span>'+fmtMD(packDate(month,l.members[j].day))+' '+safeHtml(r.name)+'</span><input type="number" inputmode="numeric" aria-label="'+safeHtml(r.name)+'の金額" id="pkPart'+i+'_'+j+'" value="'+r.amount+'"></div>').join('')+'<div class="small" id="pkDiff'+i+'"></div></div>'
+  }).join('')+'<div class="pk-total" id="pkTotal"></div><p class="small">既に単発合算や手入力で登録した分がないか確認してください。</p><button class="btn" id="pkSubmit">まとめて記録する</button>');
+  const read=()=>{
+   const amounts=p.lines.map((l,i)=>Number($('pkCharge'+i).value));
+   const complete=amounts.every(x=>mkValidMoney(x,1));$('pkTotal').textContent=complete?'請求合計　'+yen(amounts.reduce((a,b)=>a+b,0)):'請求合計　—';
+   const lines=p.lines.map((l,i)=>{
+    const parts=l.members.map((m,j)=>{const r=recurring.find(r=>r.autoId===m.id);return {date:packDate(month,m.day),amount:Number($('pkPart'+i+'_'+j).value),memo:r.name,category:r.category,source:m.id}});
+    const diff=amounts[i]-packSum(parts);
+    $('pkDiff'+i).textContent=!amounts[i]?'請求額を入力してください':l.variable?l.variable+'　'+yen(diff):diff?'内訳との差額　'+yen(diff):'内訳と一致';
+    return {amount:amounts[i],parts}
+   });
+   return lines
+  };
+  $('packDialog').querySelectorAll('input[type=number]').forEach(el=>el.oninput=read);read();
+  $('pkSubmit').onclick=async()=>{
+   const ok=await pkCommit(s=>pkBuild(s,p,month,read()));
+   if(ok)packReview(id,month)
+  }
+ }
+ $('pkMonth').onchange=e=>{if(mkValidRecordDate(e.target.value+'-01'))packReview(id,e.target.value)}
+}
+function pkBuild(s,p,month,lines){
+ if(packRows(p.id,month,s.txs).length)throw Error('この利用月は記録済みです。');
+ if(!mkValidRecordDate(month+'-01')||month<p.start||packDate(month,p.close)>mkToday())throw Error('対象月・締め日を確認してください。');
+ if(JSON.stringify(s.packs.find(a=>a.id===p.id))!==JSON.stringify(p)||lines.length!==p.lines.length)throw Error('設定を開き直してください。');
+ const date=packDate(month,p.close),due=dueForPurchase(p.card,date),rows=[];
+ lines.forEach(({amount,parts},i)=>{
+  const l=p.lines[i],diff=amount-packSum(parts);
+  if(!mkValidMoney(amount,1)||parts.some(x=>!mkValidMoney(x.amount,1))||diff<0||(!l.variable&&diff))throw Error(l.name+'：請求額と内訳を確認してください。');
+  const all=diff?[...parts,{date,amount:diff,category:l.category,memo:l.variable}]:parts;
+  all.forEach((r,j)=>{
+   if(!cats.includes(r.category)||r.date<(s.mkOpening?.startDate||'0000-01-01')||r.date>date)throw Error(r.memo+'：利用日とカテゴリを確認してください。');
+   if(s.txs.some(t=>t.date===r.date&&(r.source&&t.recurringId===r.source||t.memo===r.memo&&t.amount===r.amount&&t.payment===p.card)))throw Error(r.memo+'：同じ支出が既にあります。履歴を確認してください。');
+   rows.push({id:'pack:'+p.id+':'+month+':'+i+':'+j,type:'expense',date:r.date,memo:r.memo,category:r.category,payment:p.card,amount:r.amount,paid:r.amount,billed:r.amount,fee:0,points:0,coupon:0,discount:0,installments:1,billOverride:due,packId:p.id,packMonth:month,packName:p.name,packDate:date,packLine:i,packLabel:l.name})
+  })
+ });
+ return pkReplace(s,p.id,month,rows)
 }

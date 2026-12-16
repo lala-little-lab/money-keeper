@@ -1023,3 +1023,15 @@ button.history-item-meta.mk-history-toggle.expanded{display:block;-webkit-line-c
 @media(max-width:380px){#mkTodoModal .mk-popup-head{top:-17px;margin:-17px -17px 12px;padding:17px}}
 
 .mk-wish-form-actions:has(.mk-wish-delete.hidden)>.btn{grid-column:1 / -1}
+#packDialog{width:min(520px,calc(100% - 20px));max-height:90dvh;overflow:auto;padding:16px;border-radius:20px;border:1px solid var(--line);color:var(--ink);background:var(--card)}
+#packDialog::backdrop{background:#0006}
+#packDialog .field{display:block;font-size:13px;font-weight:600}
+#packDialog input,#packDialog select{margin-top:5px;min-width:0}
+#packDialog input[type=checkbox]{width:auto;accent-color:var(--accent)}
+#packDialog button{min-height:42px;margin-bottom:6px}
+.pk-line{border:1px solid var(--line);border-radius:14px;padding:12px;margin:12px 0;overflow-wrap:anywhere}
+.pk-line summary{font-size:14px;font-weight:700;cursor:pointer}
+.pk-line .row{padding:6px 0}.pk-line .row strong{white-space:nowrap}
+.pk-pick{display:grid;grid-template-columns:minmax(0,1fr) 90px;gap:6px;align-items:center;font-size:13px;margin:5px 0}
+.pk-pick input[type=number]{padding:8px}
+.pk-total{padding:14px;background:var(--soft);color:var(--accent);border-radius:12px;text-align:right;font-weight:800;font-size:19px;margin:12px 0}
