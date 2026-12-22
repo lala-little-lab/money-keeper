@@ -1042,3 +1042,8 @@ button.history-item-meta.mk-history-toggle.expanded{display:block;-webkit-line-c
 .sheet19 select,.sheet19 input,.sheet19 label,#plans19 select{display:block;width:100%;min-width:0;margin:10px 0}
 .sheet19 article p:first-child{background:#fff2f7;padding:12px;border-radius:12px}
 #plans19 [hidden]{display:none}
+
+#plans19 #recover20,#plans19 #preview20{background:#fdf3f6;padding:10px 12px;margin:8px 0;border-radius:12px;color:#744255}
+#plans19 summary{padding:10px 0;cursor:pointer}
+#plans19 input[type=month]{width:100%;min-width:0}
+#recurringForm input[readonly]{background:#f5f4f4;color:#716c70}
