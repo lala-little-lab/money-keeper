@@ -1047,3 +1047,11 @@ button.history-item-meta.mk-history-toggle.expanded{display:block;-webkit-line-c
 #plans19 summary{padding:10px 0;cursor:pointer}
 #plans19 input[type=month]{width:100%;min-width:0}
 #recurringForm input[readonly]{background:#f5f4f4;color:#716c70}
+.confirm21 table{width:100%;font-size:14px;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.confirm21 td,.confirm21 th{text-align:left;padding:10px 3px;border-bottom:1px solid #eedde4}
+.confirm21 th{color:#98576d}
+.confirm21 footer{display:flex;gap:8px;position:sticky;bottom:0;background:white;padding:10px 0}
+.confirm21 footer button{flex:1;padding:10px 4px}
+.confirm21 [role=alert]{color:#a53246}
+.confirm21 [role=alert]:empty{display:none}
+#date21{width:100%;min-width:0}

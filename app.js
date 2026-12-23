@@ -1061,7 +1061,7 @@ function pickRecCat(){openPicker('支出カテゴリ',[{label:'支出集計対�
 function routeTarget(route){return mkSettings.routeTokens.find(([label])=>route.includes(label))?.[1]||''}
 function updateRecCycleFields(){let c=$('recCycle').value;$('recIntervalWrap').classList.toggle('hidden',!['days','weeks','months'].includes(c))}
 function recCycleText(r){let names={monthly:'毎月',weekly:'毎週',biweekly:'2週間ごと',months2:'2ヶ月ごと',months3:'3ヶ月ごと',months6:'6ヶ月ごと',yearly:'毎年',days:'指定日数ごと',weeks:'指定週数ごと',months:'指定月数ごと',custom:'その他・不定期'};return (names[r.cycle]||r.timing||'周期未設定')+(r.interval?'（'+r.interval+'）':'')+(r.payRule?'・'+r.payRule:'')}
-function saveRecurringLegacy(){let name=$('recName').value.trim(),amount=moneyNum($('recAmount').value),cycle=$('recCycle').value,route=$('recRoute').value.trim(),count=Number($('recCount').value||0),interval=Number($('recInterval').value||0),start=$('recStart').value,payRule=$('recPayRule').value.trim(),next=$('recNext').value,endDate=$('recEnd').value,finalSource=$('recFinalSource').value,memo=$('recMemo').value.trim();$('recError').textContent='';if(!name||amount<=0){$('recError').textContent='名前と金額を確認してね';return}if(['days','weeks','months'].includes(cycle)&&interval<=0){$('recError').textContent='指定周期の間隔を入力してね';return}if(start&&endDate&&endDate<start){$('recError').textContent='終了日は開始日以降にしてね';return}let old=recurringEditIndex>=0?recurring[recurringEditIndex]:null;let timing=recCycleText({cycle,interval,payRule});let obj={name,amount,timing,cycle,interval,start,payRule,next,endDate,route,finalSource,memo,target:old?.target||'',category:recCategory,limited:recType==='limited',count:recType==='limited'?count:0,paused:old?!!old.paused:false,event:old?.event||''};if(recType==='limited'&&count<=0&&!endDate){$('recError').textContent='期間限定は回数または終了日を入れてね';return}try{Object.assign(obj,mkRecurringOptions(obj,old));if(plan19(obj,old)===false)return}catch(e){$('recError').textContent=e.message;return}if(obj.rebuild20)return saveCurrent20(obj,old);if(recType==='limited'&&$('recMakeEvent').checked&&count>0){let eventName=old&&old.event?old.event:name;let existing=eventsData.find(e=>e.name===eventName);if(!existing)eventsData.unshift({id:'ev'+Date.now(),name:eventName,start:'',end:'',budget:amount*count,catBudgets:{},archived:false,baseSpent:0});obj.event=eventName}if(recurringEditIndex>=0)recurring[recurringEditIndex]={...recurring[recurringEditIndex],...obj};else recurring.push(obj);cancelRecurringEdit();renderAll();mkRecurringRun()}
+function saveRecurringLegacy(){let name=$('recName').value.trim(),amount=moneyNum($('recAmount').value),cycle=$('recCycle').value,route=$('recRoute').value.trim(),count=Number($('recCount').value||0),interval=Number($('recInterval').value||0),start=$('recStart').value,payRule=$('recPayRule').value.trim(),next=$('recNext').value,endDate=$('recEnd').value,finalSource=$('recFinalSource').value,memo=$('recMemo').value.trim();$('recError').textContent='';if(!name||amount<=0){$('recError').textContent='名前と金額を確認してね';return}if(['days','weeks','months'].includes(cycle)&&interval<=0){$('recError').textContent='指定周期の間隔を入力してね';return}if(start&&endDate&&endDate<start){$('recError').textContent='終了日は開始日以降にしてね';return}let old=recurringEditIndex>=0?recurring[recurringEditIndex]:null;let timing=recCycleText({cycle,interval,payRule});let obj={name,amount,timing,cycle,interval,start,payRule,next,endDate,route,finalSource,memo,target:old?.target||'',category:recCategory,limited:recType==='limited',count:recType==='limited'?count:0,paused:old?!!old.paused:false,event:old?.event||''};if(recType==='limited'&&count<=0&&!endDate){$('recError').textContent='期間限定は回数または終了日を入れてね';return}try{Object.assign(obj,mkRecurringOptions(obj,old));if(old?.autoRecord&&obj.autoRecord&&review21(obj,old))return; if(plan19(obj,old)===false)return}catch(e){$('recError').textContent=e.message;return}if(obj.rebuild20)return saveCurrent20(obj,old);if(recType==='limited'&&$('recMakeEvent').checked&&count>0){let eventName=old&&old.event?old.event:name;let existing=eventsData.find(e=>e.name===eventName);if(!existing)eventsData.unshift({id:'ev'+Date.now(),name:eventName,start:'',end:'',budget:amount*count,catBudgets:{},archived:false,baseSpent:0});obj.event=eventName}if(recurringEditIndex>=0)recurring[recurringEditIndex]={...recurring[recurringEditIndex],...obj};else recurring.push(obj);cancelRecurringEdit();renderAll();mkRecurringRun()}
 function editRecurring(i){if(packOwner(recurring[i]))return packEdit(packOwner(recurring[i]).id);let r=recurring[i];recurringEditIndex=i;$('mkRecurringModal').classList.remove('hidden');$('mkRecurringDelete').classList.remove('hidden');$('recAuto').checked=r.autoRecord===true;$('recName').value=r.name;$('recAmount').value=r.amount;$('recCycle').value=r.cycle||'custom';$('recStart').value=r.start||'';$('recPayRule').value=r.payRule||(!r.cycle?r.timing||'':'');$('recInterval').value=r.interval||'';$('recNext').value=r.next||'';$('recEnd').value=r.endDate||'';$('recRoute').value=r.route||'';$('recFinalSource').value=r.finalSource||'';$('recMemo').value=r.memo||'';updateRecCycleFields();recCategory=r.category||'';$('recCatBtn').firstElementChild.textContent=r.category||'支出集計対象外';recType=r.limited?'limited':'normal';document.querySelectorAll('#recTypeBtns .mini').forEach((b,j)=>b.classList.toggle('active',(j===1)===!!r.limited));$('limitedFields').classList.toggle('hidden',!r.limited);$('recCount').value=r.count||'';$('recMakeEvent').checked=!!r.event;refreshMoneyInputs();form19(r);scrollTo(0,$('recurringForm').offsetTop-80)}
 function cancelRecurringEdit(){$('plans19')?.remove();$('recNext').readOnly=$('recStart').readOnly=false; $('recAuto').checked=false;recurringEditIndex=-1;recType='normal';recCategory='';['recName','recAmount','recRoute','recCount','recStart','recPayRule','recInterval','recNext','recEnd','recMemo'].forEach(id=>$(id).value='');$('recCycle').value='monthly';$('recFinalSource').value='';updateRecCycleFields();$('recCatBtn').firstElementChild.textContent='選んでください';$('recMakeEvent').checked=false;$('recError').textContent='';$('limitedFields').classList.add('hidden');document.querySelectorAll('#recTypeBtns .mini').forEach((b,j)=>b.classList.toggle('active',j===0));$('mkRecurringModal').classList.add('hidden');$('mkRecurringDelete').classList.add('hidden')}
 function mkDeleteRecurring(){if(recurringEditIndex<0)return;if(!confirm('この定期支払いを削除しますか？'))return;recurring.splice(recurringEditIndex,1);cancelRecurringEdit();renderAll()}
@@ -2425,6 +2425,12 @@ function mkRecurringBuildOne(state,today,index){
     const card=finalCardForPayment(r.finalSource,'');const due=card?dueForPurchase(card,date):'';
     if(card&&(out.mkPaidBills?.[card+'|'+due]||out.billAdjustments?.[card+'|'+due]?.status==='confirmed'||(out.billAdjustments?.[card+'|'+due]?.status!=='cancelled'&&cardDefs[card].known?.[due]!=null)))throw Error('「'+r.name+'」の請求額が確定済みです。請求の確定を取り消してから再確認してください。');
     const t={id,recurringKey:id,recurringId:r.autoId,date,type:'expense',amount:r.amount,paid:r.amount,billed:r.amount,fee:0,category:r.category,payment:r.finalSource,memo:r.name+(r.memo?' '+r.memo:''),points:0,coupon:0,discount:0,installments:1,eventTag:r.event||''};
+    if(r.replay21?.[n]){
+     const info=r.replay21[n];
+     if(info.meta)Object.assign(t,info.meta);
+     if(out.txs.some(x=>x.date===date&&x.type==='expense'&&(x.recurringId===r.autoId||(x.amount===t.amount&&x.memo===t.memo))))throw Error('同じ日の支出があるため保留しました。履歴を確認してください。');
+     delete r.replay21[n];
+    }
     if(r.restore20?.index===n){
      if(out.txs.some(x=>x.date===date&&x.type==='expense'&&(x.recurringId===r.autoId||(x.amount===t.amount&&x.memo===(r.restore20.meta?.memo||t.memo)))))throw Error('同日の記録があるため再登録を保留しました。履歴を確認してください。');
      if(r.restore20.meta)Object.assign(t,r.restore20.meta);
@@ -2873,16 +2879,22 @@ function form19(r){
  box.innerHTML='<div class="small">決済日は「支払日・曜日」に 25日 や 金曜 と入力。月末は31日。開始日と初回日は維持します。</div>'+
  '<div id="timing19">変更の適用時期<select id="when19">'+
  (n?'<option value="current">今回分から（'+last+'）</option>':'')+
- '<option selected value="next">次回分から（'+next+'）</option><option value="month">指定した年月から</option></select><input type="month" id="month19" hidden>'+
+ '<option selected value="next">次回分から（'+next+'）</option>'+(n>1?'<option value="past">過去の記録分から</option>':'')+'<option value="month">指定した年月から</option></select><input type="month" id="month19" hidden>'+
  '<div id="recover20" hidden>今回分の履歴がありません。<select id="retry20"><option value="">再登録するか選択</option><option value="yes">再登録する</option><option value="no">再登録しない（次回から変更）</option></select></div>'+
- '<div id="preview20" aria-live="polite"></div></div>'+
+ '<select aria-label="変更対象の記録" id="past21" hidden></select><label class="field">変更後の最初の決済日<input type="date" id="date21"></label></div>'+
  (r.pending19?'<div>変更予約'+pending19(r)+'<br><label><input type="checkbox" style="width:auto" id="drop19"> 予約を取り消して保存</label></div>':'')+
  '<details><summary>変更履歴</summary>'+[...(r.log19||[{date:r.firstDate,...terms19(r),...cycle20(r)}])].reverse().map(x=>'<p>'+safeHtml(x.date+'〜 '+desc19(x))+'</p>').join('')+'</details>';
- $('mkRecurringDelete').parentNode.before(box);refresh19();
+ $('mkRecurringDelete').parentNode.before(box);
+ for(let i=n-2;i>=0;i--){
+ const date=mkRecurringDate(r,i);
+ $('past21').add(new Option(date+(row21(r,i)?'':'（履歴なし）'),i));
+ }
+ refresh19();
 }
 function calc20(o,r){
  const mode=$('when19').value,cur=mode==='current',base={...r,pending19:null};
  let n=r.generatedCount-(cur&&$('retry20').value!=='no'?1:0),date=mkRecurringDate(base,n);
+ if(mode==='past'){n=Number($('past21').value);date=mkRecurringDate(base,n)}
  if(mode==='month'){
  const month=$('month19').value;
  if(!month||month<date.slice(0,7))throw Error('次回記録月以降を指定してください。');
@@ -2891,7 +2903,7 @@ function calc20(o,r){
  }
  const rule=o.payRule.trim().normalize('NFKC');
  let day;
- if(o.payRule===r.payRule&&o.cycle===r.cycle){
+ if(o.payRule===r.payRule&&o.cycle===r.cycle&&mode!=='past'){
  day=monthly20(o.cycle)?Number(r.anchors20?.at(-1)?.anchorDay||r.firstDate.slice(8)):undefined;
  }else if(monthly20(o.cycle)){
  day=rule==='月末'?31:rule?Number(rule.replace(/日$/,'')):Number((r.anchors20?.at(-1)?.anchorDay||r.firstDate.slice(8)));
@@ -2908,19 +2920,34 @@ function refresh19(){
  const r=recurring[recurringEditIndex];
  if(!$('plans19')||!r)return;
  const o={cycle:$('recCycle').value,interval:Number($('recInterval').value),payRule:$('recPayRule').value};
- const missing=r.generatedCount>0&&!last20(r);
- $('timing19').hidden=!$('recAuto').checked||(!missing&&JSON.stringify(cycle20(o))===JSON.stringify(cycle20(r))&&moneyNum($('recAmount').value)===r.amount&&$('recFinalSource').value===r.finalSource&&$('recRoute').value.trim()===(r.route||''));
- $('month19').hidden=$('when19').value!=='month';
- $('recover20').hidden=!missing||$('when19').value!=='current';
- try{
- const {n,date,day}=calc20(o,r);
- const next=baseDate20({...o,firstDate:date,anchorDay:day},1);
- $('preview20').textContent='変更後：'+date+' ／ その次：'+next+(n<r.generatedCount&&date>mkRecurringToday()?'（変更日まで未記録）':'');
- }catch(e){$('preview20').textContent=e.message}
+ const mode=$('when19').value;
+ const changed=JSON.stringify(cycle20(o))!==JSON.stringify(cycle20(r))||moneyNum($('recAmount').value)!==r.amount||$('recFinalSource').value!==r.finalSource||$('recRoute').value.trim()!==(r.route||'');
+ $('timing19').hidden=!$('recAuto').checked||(!changed&&!Array.from($('past21').options).some(x=>x.text.includes('履歴なし'))&&!(r.generatedCount&&!last20(r)));
+ $('month19').hidden=mode!=='month';
+ $('past21').hidden=mode!=='past';
+ const n=mode==='past'?Number($('past21').value):r.generatedCount-1;
+ $('recover20').hidden=!(mode==='current'||mode==='past')||!!row21(r,n);
+ try{if(!$('date21').dataset.manual)$('date21').value=calc20(o,r).date}
+ catch{$('date21').value=''}
 }
 for(const event of ['change','input'])document.addEventListener(event,e=>{
- if(['recAmount','recFinalSource','recRoute','recAuto','recCycle','recInterval','recPayRule','when19','month19','retry20'].includes(e.target.id))refresh19();
+ if(!$('plans19'))return;
+ const id=e.target.id;
+ if(id==='date21')$('date21').dataset.manual='1';
+ if(['recAmount','recFinalSource','recRoute','recAuto','recCycle','recInterval','recPayRule','when19','month19','retry20','past21'].includes(id)){
+ if(['when19','month19','past21','retry20','recPayRule','recCycle'].includes(id))delete $('date21').dataset.manual;
+ if(id==='retry20'&&$('retry20').value==='no'){
+ $('when19').value='next';$('retry20').value='';
+ }
+ if(['when19','past21'].includes(id))$('retry20').value='';
+ refresh19();
+ }
 });
+function row21(r,i){
+ if(i<0)return null;
+ const key='rec:'+r.autoId+':'+mkRecurringDate(r,i);
+ return txs.find(t=>t.id===key||t.recurringKey===key);
+}
 function setPlan20(o,r,n,date,current,day){
  if(date<(mkOpening?.startDate||'0000-01-01')||(n>0&&date<=mkRecurringDate(r,n-1)))throw Error('前回の決済日より後で、MKの開始日以降を指定してください。');
  if(o.limited&&((o.count&&n>=o.count)||(o.endDate&&date>o.endDate)))throw Error('対象期間内の記録予定がありません。');
@@ -3123,4 +3150,95 @@ function csv19(card,due){
  }catch(e){result.textContent=e.message}finally{input.disabled=false}
  };
  dlg.showModal();
+}
+
+// 1.19. Construct a detached candidate before opening the confirmation.
+function review21(o,r){
+ if($('plans19')?.dataset.seed!==r.autoId+'|'+r.generatedCount)throw Error('記録状況が変わりました。編集を開き直してください。');
+ const mode=$('when19').value;
+ if($('timing19').hidden&&['current','past'].includes(mode))$('when19').value='next';
+ if($('timing19').hidden||(!['current','past'].includes(mode)&&!$('date21').dataset.manual&&JSON.stringify(terms19(o))===JSON.stringify(terms19(r))&&JSON.stringify(cycle20(o))===JSON.stringify(cycle20(r))))return false;
+ const {n,date:auto,day}=calc20(o,r);
+ const date=$('date21').value;
+ if(!mkValidRecordDate(date))throw Error('変更後の最初の決済日を確認してください。');
+ const count=r.generatedCount,today=mkRecurringToday();
+ const missing=n<count&&!row21(r,n);
+ if(missing&&!$('retry20').value)throw Error('再登録するか選択してください。');
+ if(missing&&$('retry20').value==='no')throw Error('再登録しない場合は、変更を始める次の回を選んでください。');
+ if(date<(mkOpening?.startDate||'0000-01-01')||(n&&date<=mkRecurringDate(r,n-1)))throw Error('変更前の直前の決済日より後で、MKの開始日以降を選んでください。');
+ if(o.limited&&((o.count&&n>=o.count)||(o.endDate&&date>o.endDate)))throw Error('対象期間外です。');
+ const anchorDay=date===auto&&day?day:Number(date.slice(8));
+ o.payRule=monthly20(o.cycle)?anchorDay+'日':rule20(date,o.cycle);
+ const q={...terms19(o),...cycle20(o),date,index20:n,anchorDay};
+ const draft={...r,...o,...terms19(r),...cycle20(r),timing:r.timing,pending19:q,generatedCount:Math.min(count,n)};
+ const before=JSON.stringify(mkState()),s=structuredClone(mkState()),index=recurringEditIndex;
+ if(r.paused&&n<count)throw Error('停止中の設定は再開後に変更してください。');
+ if(draft.restore20&&draft.restore20.index!==n)throw Error('再登録予約の処理後に変更してください。');
+ if(draft.restore20){
+ draft.replay21={...draft.replay21,[n]:draft.restore20};delete draft.restore20;
+ }
+ if(Object.keys(r.replay21||{}).some(k=>Number(k)>n))throw Error('未処理の再登録予約があります。処理後に変更してください。');
+ const info=[],removed=new Set(),warn=[];
+ const next=i=>mkRecurringDate(draft,i);
+ if(n)info.push([mkRecurringDate(r,n-1),'変更なし']);
+ for(let i=n;i<Math.max(n+5,count);i++){
+ const d=next(i),old=i<count?row21(r,i):null,was=mkRecurringDate(r,i);
+ if(o.limited&&((o.count&&i>=o.count)||(o.endDate&&d>o.endDate))){
+ if(i<count)throw Error('変更後の期間に既存の記録が収まりません。終了日を確認してください。');
+ break;
+ }
+ if(i<count&&!old&&i!==n)throw Error('対象以降に別の削除済みの回があります。新しい回から順に確認してください。');
+ if(i<count){
+ if(r.paused)throw Error('停止中の設定は再開後に変更してください。');
+ if(old){
+ guard20(old);
+ const j=txs.indexOf(old);
+ if(old.installments>1||old.discount||old.points||old.coupon||old.fee||old.categorySplits?.length||old.billOverride||Object.keys(billItemAdjustments).some(k=>k.startsWith('tx|'+j+'|')))throw Error('個別調整済みの記録があるため変更できません。');
+ removed.add(j);
+ const account=acct(mkTxPayAccount(old),old);
+ if(account)s.balances[account]+=mkTxPaid(old);
+ s.cashbook=s.cashbook.filter(x=>x.refId!==old.id);
+ }
+ draft.replay21={...draft.replay21,[i]:{meta:old?{category:old.category,memo:old.memo,eventTag:old.eventTag||''}:null}};
+ }
+ info.push([(old?.date||was)+(i<count&&!old?'（履歴なし）':''),d+(d>today?' 予定':old?' 更新':' 登録')]);
+ }
+ for(const j of [...removed].sort((a,b)=>b-a)){shift20(s,j,-1);s.txs.splice(j,1)}
+ for(let i=n;i<n+1200;i++){
+ const d=next(i);
+ if(o.limited&&((o.count&&i>=o.count)||(o.endDate&&d>o.endDate)))break;
+ if(d>today&&i>=Math.max(count,n+1))break;
+ guard20({payment:q.finalSource,date:d});
+ if(i>=n+5&&i>=count)info.push([mkRecurringDate(r,i),d+' 登録']);
+ for(const t of s.txs.filter(t=>t.type==='expense'&&t.date===d)){
+ if(t.recurringId===r.autoId||t.amount===o.amount&&[o.name,r.name,draft.replay21?.[i]?.meta?.memo].includes(t.memo))throw Error(d+' に同じ支出があります。履歴を確認してください。');
+ if(t.amount===o.amount)warn.push(d+' 同額の支出あり：'+(t.memo||t.category));
+ }
+ }
+ s.recurring[index]=draft;
+ if(o.limited&&$('recMakeEvent').checked&&o.count>0){
+ const name=r.event||o.name;
+ if(!s.eventsData.some(e=>e.name===name))s.eventsData.unshift({id:'ev'+Date.now(),name,start:'',end:'',budget:o.amount*o.count,catBudgets:{},archived:false,baseSpent:0});
+ draft.event=name;
+ }
+ const candidate=mkRecurringBuildOne(s,today,index).state;
+ mkValidateStoredSettings(candidate);
+ const dlg=document.createElement('dialog');dlg.className='sheet19 confirm21';
+ dlg.innerHTML='<header><b>定期支払いの変更確認</b><button class="ghost">閉じる</button></header><p></p><table><thead><tr><th>変更前</th><th>変更後</th></tr></thead><tbody></tbody></table><p role="alert"></p><footer><button class="outline">キャンセル</button><button class="btn">変更を確定</button></footer>';
+ dlg.querySelector('p').textContent=o.name+'\n'+desc19(r)+'\n→ '+desc19(q)+(r.pending19?'\n現在の変更予約を置き換えます。':'');
+ const table=dlg.querySelector('tbody');
+ for(const pair of info){const tr=table.insertRow();for(const v of pair)tr.insertCell().textContent=v}
+ const error=dlg.querySelector('[role=alert]');error.textContent=warn.join('\n');
+ const [close,cancel,save]=dlg.querySelectorAll('button');
+ close.onclick=cancel.onclick=()=>dlg.close();dlg.onclose=()=>dlg.remove();
+ save.onclick=async()=>{
+ if(save.disabled)return;
+ save.disabled=true;
+ try{
+ if(today!==mkRecurringToday()||before!==JSON.stringify(mkState()))throw Error('記録状況が変わりました。編集を開き直してください。');
+ await mkSaveLocalChange(()=>candidate);
+ dlg.close();cancelRecurringEdit();
+ }catch(e){error.textContent=e.message;error.scrollIntoView?.({block:'nearest'})}
+ };
+ document.body.append(dlg);dlg.showModal();return true;
 }
